@@ -31,7 +31,7 @@ anotaron montos distintos para el mismo campo y día, ninguno se pisa: se elige 
 
 | Carpeta | Qué contiene |
 |---|---|
-| `paquetes/dominio` | Cálculos y reglas: dinero, fechas, cierres, academias y resúmenes |
+| `paquetes/dominio` | Cálculos y reglas: dinero, fechas, cierres, otros ingresos, academias y resúmenes |
 | `paquetes/datos` | Lectura y envío a Firebase, y la cola de registros pendientes |
 | `apps/servidor-local` | Solo corre en la laptop: usuarios y respaldos |
 | `firebase` | Reglas que deciden quién puede leer y escribir |
@@ -82,5 +82,8 @@ Funciona en Android 8 o más nuevo.
 | El orden de los campos en el plano | `paquetes/ui/src/componentes/PlanoCampos.tsx` |
 | Quién puede leer o cambiar cada dato | `firebase/firestore.rules` |
 | Las cuentas para los dueños y la comparación de meses | `paquetes/dominio/src/metricas.ts` |
+
+El total de un día es la suma de los 4 campos y los **otros ingresos** (alquileres, pagos de academias
+y lo demás que no viene de un campo), que se anotan con una observación en Registrar.
 
 El dinero siempre se guarda en céntimos enteros: S/ 12.50 es `1250`.

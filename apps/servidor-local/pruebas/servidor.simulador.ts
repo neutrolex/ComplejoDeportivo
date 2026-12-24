@@ -102,6 +102,7 @@ it('respalda, restaura en una base vacía y nunca pisa datos', async () => {
   try {
     const cierre = { fecha: '2026-12-22', campo: 1, yape: 100, efectivo: 50, actualizadoEn: Timestamp.fromMillis(1_800_000_000_123) }
     await db.doc('cierres/2026-12-22_1').set(cierre)
+    await db.doc('otros/o1').set({ fecha: '2026-12-22', observacion: 'Alquiler', yape: 5, efectivo: 0 })
     await db.doc('historial/h1').set({ anterior: null, nuevo: { yape: 100, efectivo: 50 } })
     const viejos = Array.from({ length: 31 }, (_, i) => `respaldo-2020-01-${String(i + 1).padStart(2, '0')}T00-00-00-000Z.json`)
     await Promise.all([...viejos, 'mis-notas.json'].map((nombre) => writeFile(join(carpeta, nombre), '{}')))
@@ -113,8 +114,9 @@ it('respalda, restaura en una base vacía y nunca pisa datos', async () => {
     expect(await readFile(ruta, 'utf8')).not.toContain(CLAVE)
 
     await expect(restaurarRespaldo(db, ruta)).rejects.toThrow(/ya tiene datos/)
-    await Promise.all([db.doc('cierres/2026-12-22_1').delete(), db.doc('historial/h1').delete()])
-    expect(await restaurarRespaldo(db, ruta)).toBe(2)
+    await Promise.all([db.doc('cierres/2026-12-22_1').delete(), db.doc('historial/h1').delete(), db.doc('otros/o1').delete()])
+    expect(await restaurarRespaldo(db, ruta)).toBe(3)
+    expect((await db.doc('otros/o1').get()).data()?.observacion).toBe('Alquiler')
     expect((await db.doc('cierres/2026-12-22_1').get()).data()).toEqual(cierre)
   } finally {
     await rm(carpeta, { recursive: true })

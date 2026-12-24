@@ -2,6 +2,7 @@ import type { Academia } from './academia.ts'
 import { claveCierre, type Campo, type Cierre, type Montos } from './cierre.ts'
 import type { Centimos } from './dinero.ts'
 import type { Fecha } from './fechas.ts'
+import { estaQuitado, type OtroIngreso, type ValorOtro } from './otros.ts'
 
 // Una operación es un cambio que alguien confirmó y que debe llegar a la base de datos.
 interface OperacionBase {
@@ -22,27 +23,36 @@ export interface OperacionDeuda extends OperacionBase {
   academiaId: string
   valor: { deuda: Centimos }
 }
-export type Operacion = OperacionCierre | OperacionDeuda
+export interface OperacionOtro extends OperacionBase {
+  tipo: 'otro'
+  otroId: string
+  fecha: Fecha
+  valor: ValorOtro
+}
+export type Operacion = OperacionCierre | OperacionDeuda | OperacionOtro
 
 export interface EstadoActual {
   version: number
   operacionId: string
   autorNombre: string
-  valor: Montos | { deuda: Centimos }
+  valor: Montos | ValorOtro | { deuda: Centimos }
 }
 
 export type Decision = 'escribir' | 'ya-esta-igual' | 'choque'
 
 // Identifica qué se está cambiando. Solo hay una operación pendiente por documento.
 export function documentoDe(operacion: Operacion): string {
-  return operacion.tipo === 'cierre'
-    ? claveCierre(operacion.fecha, operacion.campo)
-    : operacion.academiaId
+  switch (operacion.tipo) {
+    case 'cierre': return claveCierre(operacion.fecha, operacion.campo)
+    case 'otro': return operacion.otroId
+    case 'academia': return operacion.academiaId
+  }
 }
 
 export function mismoValor(a: EstadoActual['valor'], b: EstadoActual['valor']): boolean {
   if ('deuda' in a || 'deuda' in b) return 'deuda' in a && 'deuda' in b && a.deuda === b.deuda
-  return a.yape === b.yape && a.efectivo === b.efectivo
+  const observacion = (valor: Montos | ValorOtro) => ('observacion' in valor ? valor.observacion : null)
+  return a.yape === b.yape && a.efectivo === b.efectivo && observacion(a) === observacion(b)
 }
 
 // Regla central del envío: nunca pisar en silencio lo que registró otra persona.
@@ -65,6 +75,19 @@ export function aplicarCierresPendientes(
     porClave.set(claveCierre(fecha, campo), { fecha, campo, ...valor, version: versionBase })
   }
   return [...porClave.values()]
+}
+
+// Los otros ingresos, sin los que alguien quitó.
+export function aplicarOtrosPendientes(
+  otros: readonly OtroIngreso[], pendientes: readonly Operacion[],
+): OtroIngreso[] {
+  const porId = new Map(otros.map((otro) => [otro.id, otro]))
+  for (const operacion of pendientes) {
+    if (operacion.tipo !== 'otro') continue
+    const { otroId: id, fecha, valor, versionBase } = operacion
+    porId.set(id, { id, fecha, ...valor, version: versionBase })
+  }
+  return [...porId.values()].filter((otro) => !estaQuitado(otro))
 }
 
 export function aplicarDeudasPendientes(

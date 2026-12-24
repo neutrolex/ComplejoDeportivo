@@ -8,15 +8,15 @@ const sumar = (semana: ReturnType<typeof resumirSemana>) => semana.reduce((total
 
 // La semana de lunes a domingo. Las flechas llevan a semanas anteriores y cada día se puede abrir.
 export function TarjetaSemana({ alElegir }: { alElegir: (fecha: Fecha) => void }) {
-  const { cierres, hoy, cubiertoDesde, cargarDesde } = useSistema()
+  const { ingresos, hoy, cubiertoDesde, cargarDesde } = useSistema()
   const [atras, setAtras] = useState(0)
   const [enTabla, setEnTabla] = useState(false)
 
   const desde = sumarDias(lunesDeLaSemana(hoy), -7 * atras)
   const hasta = sumarDias(desde, 6)
-  const semana = useMemo(() => resumirSemana(cierres, desde), [cierres, desde])
-  const anterior = useMemo(() => resumirSemana(cierres, sumarDias(desde, -7)), [cierres, desde])
-  const hayAntes = cierres.some(({ fecha }) => fecha < desde)
+  const semana = useMemo(() => resumirSemana(ingresos, desde), [ingresos, desde])
+  const anterior = useMemo(() => resumirSemana(ingresos, sumarDias(desde, -7)), [ingresos, desde])
+  const hayAntes = ingresos.some(({ fecha }) => fecha < desde)
   const cargando = sumarDias(desde, -7) < cubiertoDesde
   // Al ir hacia atrás se adelanta un mes de datos, para que la flecha responda al instante.
   useEffect(() => {

@@ -1,6 +1,7 @@
 export * from './dinero.ts'
 export * from './fechas.ts'
 export * from './cierre.ts'
+export * from './otros.ts'
 export * from './academia.ts'
 export * from './resumen.ts'
 export * from './metricas.ts'

@@ -54,9 +54,9 @@ export function Marco({ enlaces, children }: { enlaces: readonly Enlace[]; child
 }
 
 function texto(valor: EstadoActual['valor']): string {
-  return 'deuda' in valor
-    ? formatearSoles(valor.deuda)
-    : `Yape ${formatearSoles(valor.yape)}, efectivo ${formatearSoles(valor.efectivo)}`
+  if ('deuda' in valor) return formatearSoles(valor.deuda)
+  const montos = `Yape ${formatearSoles(valor.yape)}, efectivo ${formatearSoles(valor.efectivo)}`
+  return 'observacion' in valor ? `${valor.observacion}: ${montos}` : montos
 }
 
 // Registros que necesitan una decisión: choques y rechazos.
@@ -67,6 +67,7 @@ function PorResolver() {
 
   const nombrar = ({ operacion }: Pendiente) => operacion.tipo === 'cierre'
     ? `Campo ${operacion.campo}, ${formatearFechaLarga(operacion.fecha)}`
+    : operacion.tipo === 'otro' ? `${operacion.valor.observacion}, ${formatearFechaLarga(operacion.fecha)}`
     : `Deuda de ${academias.find(({ id }) => id === operacion.academiaId)?.nombre ?? 'una academia'}`
   async function elegir(opcion: 'mio' | 'descartar' | 'reintentar') {
     if (abierto) await resolver(abierto.clave, opcion)

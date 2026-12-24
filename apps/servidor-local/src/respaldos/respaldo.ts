@@ -2,9 +2,9 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { join } from 'node:path'
 import { Timestamp, type Firestore } from 'firebase-admin/firestore'
 
-const COLECCIONES = ['usuarios', 'cierres', 'academias', 'historial'] as const
+const COLECCIONES = ['usuarios', 'cierres', 'otros', 'academias', 'historial'] as const
 // Las cuentas no se restauran: Firebase no entrega contraseñas y se crean desde la web.
-const RESTAURABLES = ['academias', 'cierres', 'historial'] as const
+const RESTAURABLES = ['academias', 'cierres', 'otros', 'historial'] as const
 const CONSERVAR = 30
 const NOMBRE = /^respaldo-[\dTZ-]+\.json$/
 
@@ -12,7 +12,7 @@ type Documentos = Record<string, Record<string, unknown>>
 interface Respaldo {
   formato: 1
   creadoEn: string
-  colecciones: Record<(typeof COLECCIONES)[number], Documentos>
+  colecciones: Partial<Record<(typeof COLECCIONES)[number], Documentos>> // los respaldos antiguos no traen "otros"
 }
 
 // Las fechas de Firestore se guardan como { $fecha: "..." } para poder recuperarlas.
@@ -65,7 +65,7 @@ export async function restaurarRespaldo(db: Firestore, ruta: string): Promise<nu
   const escritor = db.bulkWriter()
   const escrituras: Promise<unknown>[] = []
   for (const coleccion of RESTAURABLES) {
-    for (const [id, datos] of Object.entries(respaldo.colecciones[coleccion])) {
+    for (const [id, datos] of Object.entries(respaldo.colecciones[coleccion] ?? {})) {
       escrituras.push(escritor.create(db.collection(coleccion).doc(id), conTimestamps(datos)))
     }
   }

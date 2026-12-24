@@ -1,8 +1,9 @@
-import { deudaTotal, formatearFechaLarga, resumirDia, sumarDias, type Fecha } from '@complejo/dominio'
+import { deudaTotal, formatearFechaLarga, formatearSoles, resumirDia, sumarDias, sumarMontos, type Fecha } from '@complejo/dominio'
 import { Anillo, Boton, Cifra, Indicador, Leyenda, Opciones, PlanoCampos, Rotulo, Tarjeta } from '@complejo/ui'
 import { Banknote, ChartNoAxesCombined, ChartPie, ClipboardList, GraduationCap, LandPlot, Smartphone, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DetalleDia } from './DetalleDia.tsx'
+import { ListaOtros } from './OtrosIngresos.tsx'
 import { Pagina } from './Pagina.tsx'
 import { irA } from './ruta.ts'
 import { estaPendiente, useSistema } from './Sistema.tsx'
@@ -12,13 +13,14 @@ import { TarjetaSemana } from './TarjetaSemana.tsx'
 const DIAS = [{ valor: 'ayer', texto: 'Ayer' }, { valor: 'hoy', texto: 'Hoy' }] as const
 
 export function Inicio() {
-  const { cierres, academias, hoy, pendientes, cargando } = useSistema()
+  const { ingresos, academias, hoy, pendientes, cargando } = useSistema()
   const [dia, setDia] = useState<'ayer' | 'hoy'>('ayer')
   const [detalle, setDetalle] = useState<Fecha | null>(null)
   const fecha = dia === 'hoy' ? hoy : sumarDias(hoy, -1)
-  const resumen = useMemo(() => resumirDia(cierres, fecha), [cierres, fecha])
+  const resumen = useMemo(() => resumirDia(ingresos, fecha), [ingresos, fecha])
 
-  const { totales } = resumen
+  const { totales, otros } = resumen
+  const deDonde = otros.length > 0 ? 'Campos y otros ingresos' : 'Los 4 campos'
   const registrados = resumen.campos.filter(({ cierre }) => cierre).length
   const conDeuda = academias.filter(({ activa, deuda }) => activa && deuda > 0).length
 
@@ -35,10 +37,10 @@ export function Inicio() {
       <section aria-label="Lo que entró" className="-mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Indicador
           Icono={Wallet} tono="nota" nombre={dia === 'hoy' ? 'Ingresó hoy' : 'Ingresó ayer'} className="col-span-2 sm:col-span-1"
-          valor={<Cifra monto={totales.total} />} nota={`${registrados} de 4 campos registrados`}
+          valor={<Cifra monto={totales.total} />} nota={`${registrados} de 4 campos registrados${otros.length > 0 ? `. Incluye ${formatearSoles(sumarMontos(otros).total)} de otros ingresos` : ''}`}
         />
-        <Indicador Icono={Smartphone} tono="yape" nombre="Yape" valor={<Cifra monto={totales.yape} />} nota="Los 4 campos" />
-        <Indicador Icono={Banknote} tono="efectivo" nombre="Efectivo" valor={<Cifra monto={totales.efectivo} />} nota="Los 4 campos" />
+        <Indicador Icono={Smartphone} tono="yape" nombre="Yape" valor={<Cifra monto={totales.yape} />} nota={deDonde} />
+        <Indicador Icono={Banknote} tono="efectivo" nombre="Efectivo" valor={<Cifra monto={totales.efectivo} />} nota={deDonde} />
         <Indicador
           Icono={GraduationCap} tono={conDeuda > 0 ? 'atencion' : 'bien'} nombre="Deben las academias" enlace="#/academias" className="col-span-2 sm:col-span-1"
           valor={<Cifra monto={deudaTotal(academias)} />} nota={conDeuda === 0 ? 'Todas al día' : conDeuda === 1 ? '1 academia con deuda' : `${conDeuda} academias con deuda`}
@@ -50,6 +52,7 @@ export function Inicio() {
           <PlanoCampos
             campos={resumen.campos.map(({ campo, cierre }) => ({ campo, montos: cierre, enEspera: estaPendiente(pendientes, fecha, campo) }))}
           />
+          {otros.length > 0 && <div className="mt-5"><ListaOtros otros={otros} /></div>}
           {registrados < 4 && (
             <Boton variante="borde" className="mt-5" onClick={() => irA(`registrar/${fecha}`)}>Registrar lo que falta</Boton>
           )}

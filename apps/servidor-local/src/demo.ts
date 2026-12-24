@@ -38,6 +38,14 @@ for (let atras = 215; atras >= 1; atras--) {
     guardar('cierres', claveCierre(fecha, campo), `demo-${fecha}-${campo}`, 1, 'cierre', { yape, efectivo: total - yape }, { fecha, campo }, cuando)
   }
 }
+const otros: [number, string, number, number][] = [
+  [1, 'Alquiler de chalecos y pelotas', 3000, 2500], [1, 'Pago de la Academia Los Tigres', 20000, 0], [4, 'Alquiler del quincho', 0, 15000],
+  [11, 'Alquiler de chalecos', 0, 4000], [20, 'Pago de la Escuela Gol Perú', 35000, 0], [37, 'Torneo relámpago', 40000, 22000], [52, 'Alquiler del quincho', 15000, 0], [80, 'Pago de la Academia Los Tigres', 30000, 0],
+]
+otros.forEach(([atras, observacion, yape, efectivo], i) => {
+  const fecha = sumarDias(hoy, -atras)
+  guardar('otros', `demo-otro-${i}`, `demo-op-otro-${i}`, 1, 'otro', { fecha, observacion, yape, efectivo }, {}, new Date(`${fecha}T23:58:00-05:00`))
+})
 const academias: [string, number][] = [['Academia Los Tigres', 48000], ['Escuela Gol Perú', 125050], ['Club Juvenil Sur', 0]]
 academias.forEach(([nombre, deuda], i) => guardar('academias', `demo-${i}`, `demo-academia-${i}`, 1, 'academia', { nombre, deuda, activa: true }, {}, new Date('2026-09-01T12:00:00Z')))
 await escritor.close()

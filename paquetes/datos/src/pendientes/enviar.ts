@@ -10,16 +10,24 @@ function leerEstado(operacion: Operacion, datos: DocumentData): EstadoActual {
     version: datos.version,
     operacionId: datos.operacionId,
     autorNombre: datos.autorNombre,
-    valor: operacion.tipo === 'cierre'
-      ? { yape: datos.yape, efectivo: datos.efectivo }
-      : { deuda: datos.deuda },
+    valor: valorDe(operacion.tipo, datos),
   }
 }
+
+function valorDe(tipo: Operacion['tipo'], { yape, efectivo, observacion, deuda }: DocumentData): EstadoActual['valor'] {
+  switch (tipo) {
+    case 'cierre': return { yape, efectivo }
+    case 'otro': return { observacion, yape, efectivo }
+    case 'academia': return { deuda }
+  }
+}
+
+const COLECCION = { cierre: 'cierres', otro: 'otros', academia: 'academias' } as const
 
 // Guarda el cambio y su historial juntos, o no guarda nada.
 export function enviarOperacion(db: Firestore, operacion: Operacion): Promise<ResultadoEnvio> {
   const documento = documentoDe(operacion)
-  const referencia = doc(db, operacion.tipo === 'cierre' ? 'cierres' : 'academias', documento)
+  const referencia = doc(db, COLECCION[operacion.tipo], documento)
   const referenciaHistorial = doc(db, 'historial', operacion.id)
 
   return runTransaction(db, async (transaccion): Promise<ResultadoEnvio> => {
@@ -43,6 +51,11 @@ export function enviarOperacion(db: Firestore, operacion: Operacion): Promise<Re
       nuevo = operacion.valor
       const { fecha, campo } = operacion
       transaccion.set(referencia, { fecha, campo, ...nuevo, version, operacionId: operacion.id, ...firma })
+    } else if (operacion.tipo === 'otro') {
+      const { fecha } = operacion
+      anterior = datos ? { fecha, ...actual?.valor } : null
+      nuevo = { fecha, ...operacion.valor }
+      transaccion.set(referencia, { ...nuevo, version, operacionId: operacion.id, ...firma })
     } else {
       if (!datos) throw new Error('La academia no existe.')
       anterior = { nombre: datos.nombre, deuda: datos.deuda, activa: datos.activa }

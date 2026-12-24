@@ -134,3 +134,36 @@ describe('academias', () => {
     await assertSucceeds(guardarAcademia('jefe', 'x3', 3, actual, { ...actual, nombre: 'Leones' }))
   })
 })
+
+describe('otros ingresos', () => {
+  const inicial = { fecha: '2026-12-01', observacion: 'Alquiler', yape: 100, efectivo: 0 }
+  function guardarOtro(uid: string, id: string, version: number, anterior: object | null, nuevo: object, enHistorial = nuevo) {
+    const db = como(uid)
+    const firma = { autorUid: uid, autorNombre: NOMBRES[uid] ?? 'X', actualizadoEn: serverTimestamp() }
+    const lote = writeBatch(db)
+    lote.set(doc(db, 'otros/o1'), { ...nuevo, version, operacionId: id, ...firma })
+    lote.set(doc(db, 'historial', id), { tipo: 'otro', documento: 'o1', version, anterior, nuevo: enHistorial, ...firma })
+    return lote.commit()
+  }
+  it('cualquier usuario activo los registra, corrige y quita; nadie los borra', async () => {
+    for (const uid of ['extrano', 'baja']) await assertFails(guardarOtro(uid, 'x1', 1, null, inicial))
+    await assertSucceeds(guardarOtro('ana', 'x1', 1, null, inicial))
+    const corregido = { ...inicial, observacion: 'Alquiler del quincho', efectivo: 50 }
+    await assertSucceeds(guardarOtro('jefe', 'x2', 2, inicial, corregido))
+    await assertSucceeds(guardarOtro('ana', 'x3', 3, corregido, { ...corregido, yape: 0, efectivo: 0 }))
+    await assertFails(deleteDoc(doc(como('jefe'), 'otros/o1')))
+    await assertFails(getDocs(collection(como('extrano'), 'otros')))
+  })
+  it.each<[string, object]>([
+    ['sin observación', { observacion: '' }], ['con una observación larguísima', { observacion: 'x'.repeat(121) }],
+    ['con monto negativo', { yape: -1 }], ['con fecha futura', { fecha: '2099-01-01' }], ['con datos de más', { campo: 1 }],
+  ])('rechaza uno %s', async (_caso, cambio) => {
+    await assertFails(guardarOtro('ana', 'x1', 1, null, { ...inicial, ...cambio }))
+  })
+  it('rechaza cambiar la fecha, pisar una versión nueva o un historial que miente', async () => {
+    await assertSucceeds(guardarOtro('ana', 'x1', 1, null, inicial))
+    await assertFails(guardarOtro('ana', 'x2', 2, inicial, { ...inicial, fecha: '2026-12-02' }))
+    await assertFails(guardarOtro('ana', 'x2', 1, inicial, { ...inicial, yape: 5 }))
+    await assertFails(guardarOtro('ana', 'x2', 2, inicial, { ...inicial, yape: 5 }, { ...inicial, yape: 6 }))
+  })
+})

@@ -160,3 +160,33 @@ it('academias: se crean, cambia la deuda por la cola y se renombran sin perderla
   expect(academia).toMatchObject({ nombre: 'Leones', deuda: 20000, activa: true, version: 3 })
   expect((await getDocs(collection(ana.db, 'cierres'))).size).toBe(0) // la deuda no toca los ingresos
 })
+
+it('otros ingresos: se agregan sin internet, se corrigen y se quitan, y un choque no pisa', async () => {
+  const [ana, juan] = [celular('ana'), celular('juan')]
+  const otro = async () => (await getDoc(doc(ana.db, 'otros/o1'))).data()
+  ana.red.hay = false
+  await ana.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler', yape: 100, efectivo: 0 }, 0)
+  await ana.cola.procesar()
+  ana.red.hay = true
+  await ana.cola.procesar()
+  expect(await otro()).toMatchObject({ fecha: FECHA, observacion: 'Alquiler', yape: 100, version: 1 })
+
+  await ana.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler del quincho', yape: 100, efectivo: 0 }, 1)
+  await ana.cola.procesar()
+  await juan.cola.registrarOtro('o1', FECHA, { observacion: 'Torneo', yape: 100, efectivo: 0 }, 1)
+  await juan.cola.procesar()
+  const [choque] = await juan.cola.listar()
+  expect(choque).toMatchObject({ estado: 'choque', actual: { valor: { observacion: 'Alquiler del quincho' } } })
+  await juan.cola.descartar(choque?.clave ?? '')
+
+  await juan.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler del quincho', yape: 0, efectivo: 0 }, 2)
+  await juan.cola.procesar()
+  expect(await otro()).toMatchObject({ yape: 0, efectivo: 0, version: 3 })
+  expect(await lineas(ana.db)).toBe(3)
+
+  // Agregado y quitado antes de tener internet: llega ya quitado, sin error.
+  await ana.cola.registrarOtro('o2', FECHA, { observacion: 'Error', yape: 5, efectivo: 0 }, 0)
+  await ana.cola.registrarOtro('o2', FECHA, { observacion: 'Error', yape: 0, efectivo: 0 }, 0)
+  await ana.cola.procesar()
+  expect(await ana.cola.listar()).toEqual([])
+})

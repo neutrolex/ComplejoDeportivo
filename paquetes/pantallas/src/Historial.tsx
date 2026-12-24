@@ -2,6 +2,7 @@ import { formatearFechaLarga, formatearMomento, formatearSoles, mesesAtras, nomb
 import { Avatar, Boton, IconoMetodo, Opciones, PlanoCampos, Tarjeta } from '@complejo/ui'
 import { CalendarDays, ChevronDown, History, PencilLine } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ListaOtros } from './OtrosIngresos.tsx'
 import { Pagina } from './Pagina.tsx'
 import { irA } from './ruta.ts'
 import { describirCambio, estaPendiente, useSistema } from './Sistema.tsx'
@@ -18,19 +19,19 @@ export function Historial() {
 }
 
 function Dias() {
-  const { cierres, hoy, cargarDesde, pendientes } = useSistema()
+  const { ingresos, hoy, cargarDesde, pendientes } = useSistema()
   const [desde, setDesde] = useState(() => mesesAtras(hoy, 1))
   const [abierto, setAbierto] = useState<Fecha | null>(null)
   const dias = useMemo(() => (
-    [...new Set(cierres.filter(({ fecha }) => fecha >= desde).map(({ fecha }) => fecha))].sort().reverse().map((fecha) => resumirDia(cierres, fecha))
-  ), [cierres, desde])
+    [...new Set(ingresos.filter(({ fecha }) => fecha >= desde).map(({ fecha }) => fecha))].sort().reverse().map((fecha) => resumirDia(ingresos, fecha))
+  ), [ingresos, desde])
   const mesAnterior = mesesAtras(desde, 1)
 
   return (
     <Tarjeta titulo="Cierres por día" explicacion="Toca un día para ver sus campos o corregirlo." Icono={CalendarDays}>
       {dias.length === 0 && <p className="text-suave">Todavía no hay cierres registrados.</p>}
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-        {dias.map(({ fecha, totales, campos }) => (
+        {dias.map(({ fecha, totales, campos, otros }) => (
           <li key={fecha} className="rounded-2xl bg-relieve/4">
             <button type="button" aria-expanded={abierto === fecha} onClick={() => setAbierto(abierto === fecha ? null : fecha)} className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors hover:bg-relieve/6">
               <span aria-hidden className="grid min-w-11 justify-items-center rounded-xl bg-relieve/6 px-1.5 py-1 leading-tight">
@@ -49,6 +50,7 @@ function Dias() {
             {abierto === fecha && (
               <div className="grid gap-5 px-3 pb-5 pt-3">
                 <div className="max-w-lg"><PlanoCampos campos={campos.map(({ campo, cierre }) => ({ campo, montos: cierre, enEspera: estaPendiente(pendientes, fecha, campo) }))} /></div>
+                <ListaOtros otros={otros} />
                 <Boton variante="borde" className="justify-self-start" onClick={() => irA(`registrar/${fecha}`)}><PencilLine aria-hidden />Corregir este día</Boton>
               </div>
             )}
@@ -77,8 +79,8 @@ function Cambios() {
               <p><strong>{linea.autorNombre}</strong> {describirCambio(linea, nombres)}</p>
               <time className="text-sm text-suave sm:text-right">{linea.actualizadoEn && formatearMomento(linea.actualizadoEn, ahora)}</time>
               <p className="cifra text-sm text-suave sm:col-span-2">
-                {linea.tipo === 'cierre'
-                  ? `Cierre del ${formatearFechaLarga(linea.documento.split('_')[0] ?? '')}. ${linea.anterior ? `Antes: ${total(linea.anterior)}. Ahora: ` : ''}${total(linea.nuevo)}`
+                {linea.tipo !== 'academia'
+                  ? `${linea.tipo === 'cierre' ? 'Cierre' : 'Otro ingreso'} del ${formatearFechaLarga(linea.tipo === 'cierre' ? linea.documento.split('_')[0] ?? '' : String(linea.nuevo.fecha))}. ${linea.anterior ? `Antes: ${total(linea.anterior)}. Ahora: ` : ''}${total(linea.nuevo)}`
                   : linea.anterior && linea.anterior.deuda !== linea.nuevo.deuda && `Antes debía ${formatearSoles(Number(linea.anterior.deuda))}`}
               </p>
               </div>

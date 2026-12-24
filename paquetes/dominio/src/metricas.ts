@@ -2,6 +2,7 @@
 import { CAMPOS, sumarMontos, type Campo, type Cierre, type Totales } from './cierre.ts'
 import type { Centimos } from './dinero.ts'
 import { diaDeLaSemana, mesesAtras, primerDiaDelMes, sumarDias, ultimoDiaDelMes, type Fecha } from './fechas.ts'
+import { esCierre, type Ingreso } from './otros.ts'
 import { totalesEntre } from './resumen.ts'
 
 // Cuánto subió (+) o bajó (-) en porcentaje. null si antes no hubo nada con qué comparar.
@@ -13,16 +14,16 @@ function promediar(total: Centimos, dias: number): Centimos {
   return dias > 0 ? Math.round(total / dias) : 0
 }
 
-function totalPorDia(cierres: readonly Cierre[]): Map<Fecha, Centimos> {
+function totalPorDia(ingresos: readonly Ingreso[]): Map<Fecha, Centimos> {
   const dias = new Map<Fecha, Centimos>()
-  for (const { fecha, yape, efectivo } of cierres) dias.set(fecha, (dias.get(fecha) ?? 0) + yape + efectivo)
+  for (const { fecha, yape, efectivo } of ingresos) dias.set(fecha, (dias.get(fecha) ?? 0) + yape + efectivo)
   return dias
 }
 
 // Mientras falten campos por cerrar hoy, el día no entra en los promedios: los bajaría sin razón.
-function sinHoyIncompleto(cierres: readonly Cierre[], hoy: Fecha): Cierre[] {
-  const cerradosHoy = cierres.filter(({ fecha }) => fecha === hoy).length
-  return cierres.filter(({ fecha }) => fecha < hoy || (fecha === hoy && cerradosHoy === CAMPOS.length))
+function sinHoyIncompleto(ingresos: readonly Ingreso[], hoy: Fecha): Ingreso[] {
+  const cerradosHoy = ingresos.filter((ingreso) => esCierre(ingreso) && ingreso.fecha === hoy).length
+  return ingresos.filter(({ fecha }) => fecha < hoy || (fecha === hoy && cerradosHoy === CAMPOS.length))
 }
 
 export interface ComparacionDeMeses {
@@ -33,11 +34,11 @@ export interface ComparacionDeMeses {
 }
 
 // Todo el mes anterior frente a lo que va de este, para ver cómo va subiendo.
-export function compararConMesAnterior(cierres: readonly Cierre[], hasta: Fecha): ComparacionDeMeses {
+export function compararConMesAnterior(ingresos: readonly Ingreso[], hasta: Fecha): ComparacionDeMeses {
   const inicio = primerDiaDelMes(hasta)
   const inicioAnterior = mesesAtras(hasta, 1)
   const finAnterior = sumarDias(inicio, -1)
-  const porDia = totalPorDia(cierres)
+  const porDia = totalPorDia(ingresos)
 
   const largo = Math.max(Number(finAnterior.slice(8)), Number(ultimoDiaDelMes(hasta).slice(8)))
   let sumaAnterior = 0
@@ -54,8 +55,8 @@ export function compararConMesAnterior(cierres: readonly Cierre[], hasta: Fecha)
     }
   })
   return {
-    anterior: totalesEntre(cierres, inicioAnterior, finAnterior),
-    actual: totalesEntre(cierres, inicio, hasta),
+    anterior: totalesEntre(ingresos, inicioAnterior, finAnterior),
+    actual: totalesEntre(ingresos, inicio, hasta),
     dias,
   }
 }
@@ -66,15 +67,17 @@ export interface CuentasDelMes {
   diasTrabajados: number
   promedioPorDia: Centimos
   campos: { campo: Campo; totales: Totales; promedioPorDia: Centimos }[]
+  otros: { totales: Totales; promedioPorDia: Centimos } // lo que no viene de un campo
   diasDeLaSemana: { dia: number; promedio: Centimos; veces: number }[] // de lunes a domingo
   mejorDia: { fecha: Fecha; total: Centimos } | null
 }
 
-export function cuentasDelMes(cierres: readonly Cierre[], mes: Fecha, hoy: Fecha): CuentasDelMes {
+export function cuentasDelMes(ingresos: readonly Ingreso[], mes: Fecha, hoy: Fecha): CuentasDelMes {
   const inicio = primerDiaDelMes(mes)
-  const delMes = cierres.filter(({ fecha }) => fecha >= inicio && fecha <= ultimoDiaDelMes(mes))
+  const delMes = ingresos.filter(({ fecha }) => fecha >= inicio && fecha <= ultimoDiaDelMes(mes))
   const cerrados = sinHoyIncompleto(delMes, hoy)
   const porDia = [...totalPorDia(cerrados)]
+  const otros = (lista: readonly Ingreso[]) => sumarMontos(lista.filter((ingreso) => !esCierre(ingreso)))
   const suma = (dias: readonly [Fecha, Centimos][]) => dias.reduce((total, [, monto]) => total + monto, 0)
   const mejor = porDia.reduce<[Fecha, Centimos] | null>((mayor, dia) => (!mayor || dia[1] > mayor[1] ? dia : mayor), null)
 
@@ -84,13 +87,14 @@ export function cuentasDelMes(cierres: readonly Cierre[], mes: Fecha, hoy: Fecha
     diasTrabajados: porDia.length,
     promedioPorDia: promediar(suma(porDia), porDia.length),
     campos: CAMPOS.map((campo) => {
-      const delCampo = cerrados.filter((cierre) => cierre.campo === campo)
+      const delCampo = cerrados.filter((ingreso) => esCierre(ingreso) && ingreso.campo === campo)
       return {
         campo,
-        totales: sumarMontos(delMes.filter((cierre) => cierre.campo === campo)),
+        totales: sumarMontos(delMes.filter((ingreso) => esCierre(ingreso) && ingreso.campo === campo)),
         promedioPorDia: promediar(sumarMontos(delCampo).total, delCampo.length),
       }
     }),
+    otros: { totales: otros(delMes), promedioPorDia: promediar(otros(cerrados).total, porDia.length) },
     diasDeLaSemana: [1, 2, 3, 4, 5, 6, 0].map((dia) => {
       const iguales = porDia.filter(([fecha]) => diaDeLaSemana(fecha) === dia)
       return { dia, promedio: promediar(suma(iguales), iguales.length), veces: iguales.length }
@@ -103,8 +107,8 @@ const DIAS_PARA_ESTIMAR = 28 // cuatro semanas: cada día de la semana aparece c
 
 // Con cuánto cerraría el mes de hoy: lo ya ingresado más lo que suelen dejar los días que faltan
 // (un sábado se estima con los últimos sábados). null si hay menos de una semana de datos.
-export function estimarCierreDelMes(cierres: readonly Cierre[], hoy: Fecha): Centimos | null {
-  const cerrados = sinHoyIncompleto(cierres, hoy)
+export function estimarCierreDelMes(ingresos: readonly Ingreso[], hoy: Fecha): Centimos | null {
+  const cerrados = sinHoyIncompleto(ingresos, hoy)
   const porDia = [...totalPorDia(cerrados.filter(({ fecha }) => fecha > sumarDias(hoy, -DIAS_PARA_ESTIMAR - 1)))]
   if (porDia.length < 7) return null
 

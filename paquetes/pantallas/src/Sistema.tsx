@@ -1,11 +1,11 @@
 import {
   abrirAlmacen, ColaPendientes, enviarOperacion, mensajeDeError, observarAcademias, observarCierres,
-  observarHistorial, refrescar, type Conexion, type LineaHistorial, type Pendiente, type Sesion,
+  observarHistorial, observarOtros, refrescar, type Conexion, type LineaHistorial, type Pendiente, type Sesion,
 } from '@complejo/datos'
 import {
-  aplicarCierresPendientes, aplicarDeudasPendientes, claveCierre, documentoDe, formatearSoles, jornadaDe,
+  aplicarCierresPendientes, aplicarDeudasPendientes, aplicarOtrosPendientes, claveCierre, documentoDe, formatearSoles, jornadaDe,
   mesesAtras,
-  type Academia, type Campo, type Centimos, type Cierre, type Fecha, type Montos,
+  type Academia, type Campo, type Centimos, type Cierre, type Fecha, type Ingreso, type Montos, type OtroIngreso,
 } from '@complejo/dominio'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
@@ -21,7 +21,8 @@ interface Sistema {
   enLinea: boolean
   actualizado: Date | null
   cargando: boolean
-  cierres: Cierre[]
+  cierres: Cierre[] // lo de los campos
+  ingresos: Ingreso[] // los cierres y los otros ingresos: con esto se calculan los totales
   academias: Academia[]
   historial: LineaHistorial[]
   pendientes: Pendiente[]
@@ -30,6 +31,7 @@ interface Sistema {
   borradores: Record<string, Borrador>
   editarBorrador: (clave: string, borrador: Borrador | null) => void
   guardarCierres: (nuevos: CierreNuevo[]) => Promise<void>
+  guardarOtro: (otro: OtroIngreso) => Promise<void>
   guardarDeuda: (academia: Academia, deuda: Centimos) => Promise<void>
   resolver: (clave: string, opcion: 'mio' | 'descartar' | 'reintentar') => Promise<void>
   actualizar: () => Promise<void>
@@ -60,6 +62,7 @@ export function ProveedorSistema({ conexion, sesion, children }: {
   const [desde, setDesde] = useState(() => mesesAtras(hoy, 1))
   const [cubiertoDesde, setCubierto] = useState(hoy)
   const [cierresBase, setCierres] = useState<Cierre[]>([])
+  const [otrosBase, setOtros] = useState<OtroIngreso[]>([])
   const [academiasBase, setAcademias] = useState<Academia[]>([])
   const [historial, setHistorial] = useState<LineaHistorial[]>([])
   const [pendientes, setPendientes] = useState<Pendiente[]>([])
@@ -114,6 +117,7 @@ export function ProveedorSistema({ conexion, sesion, children }: {
     return () => { clearTimeout(espera); dejar() }
   }, [db, desde, cola, alFallar])
 
+  useEffect(() => observarOtros(db, desde, ({ datos }) => setOtros(datos), alFallar), [db, desde, alFallar])
   useEffect(() => observarAcademias(db, ({ datos }) => setAcademias(datos), alFallar), [db, alFallar])
 
   // El historial también sirve para avisar de lo que registran los demás.
@@ -151,10 +155,11 @@ export function ProveedorSistema({ conexion, sesion, children }: {
     () => pendientes.filter(({ estado }) => estado === 'en-espera').map(({ operacion }) => operacion), [pendientes],
   )
   const cierres = useMemo(() => aplicarCierresPendientes(cierresBase, enEspera), [cierresBase, enEspera])
+  const ingresos = useMemo((): Ingreso[] => [...cierres, ...aplicarOtrosPendientes(otrosBase, enEspera)], [cierres, otrosBase, enEspera])
   const academias = useMemo(() => aplicarDeudasPendientes(academiasBase, enEspera), [academiasBase, enEspera])
 
   const sistema: Sistema = {
-    conexion, sesion, hoy, cubiertoDesde, cargarDesde, actualizado, cargando, cierres, academias, historial, pendientes, avisos, borradores, avisar,
+    conexion, sesion, hoy, cubiertoDesde, cargarDesde, actualizado, cargando, cierres, ingresos, academias, historial, pendientes, avisos, borradores, avisar,
     esAdmin: sesion.rol === 'admin',
     enLinea: red && !sinConfirmar,
     editarBorrador: (clave, borrador) => setBorradores((actuales) => {
@@ -165,6 +170,10 @@ export function ProveedorSistema({ conexion, sesion, children }: {
       for (const { fecha, campo, montos, versionBase } of nuevos) {
         await cola.registrarCierre(fecha, campo, montos, versionBase)
       }
+      void cola.procesar()
+    },
+    guardarOtro: async ({ id, fecha, observacion, yape, efectivo, version }) => {
+      await cola.registrarOtro(id, fecha, { observacion, yape, efectivo }, version)
       void cola.procesar()
     },
     guardarDeuda: async (academia, deuda) => {
@@ -191,11 +200,21 @@ export function describirCambio(linea: LineaHistorial, nombres: ReadonlyMap<stri
     const total = Number(linea.nuevo.yape) + Number(linea.nuevo.efectivo)
     return `${linea.anterior ? 'corrigió' : 'registró'} Campo ${campo}, ${formatearSoles(total)}`
   }
+  if (linea.tipo === 'otro') {
+    const total = Number(linea.nuevo.yape) + Number(linea.nuevo.efectivo)
+    const observacion = `“${String(linea.nuevo.observacion)}”`
+    if (total === 0) return `quitó ${observacion}`
+    return `${linea.anterior ? 'corrigió' : 'registró'} ${observacion}, ${formatearSoles(total)}`
+  }
   const nombre = nombres.get(linea.documento) ?? String(linea.nuevo.nombre)
   if (!linea.anterior) return `agregó la academia ${nombre}`
   if (linea.anterior.deuda !== linea.nuevo.deuda) return `cambió la deuda de ${nombre} a ${formatearSoles(Number(linea.nuevo.deuda))}`
   if (linea.anterior.activa !== linea.nuevo.activa) return `${linea.nuevo.activa ? 'reactivó' : 'desactivó'} ${nombre}`
   return `renombró ${String(linea.anterior.nombre)} como ${String(linea.nuevo.nombre)}`
+}
+
+export function otroPendiente(pendientes: readonly Pendiente[], id: string): boolean {
+  return pendientes.some(({ estado, operacion }) => estado === 'en-espera' && operacion.tipo === 'otro' && operacion.otroId === id)
 }
 
 export function estaPendiente(pendientes: readonly Pendiente[], fecha: Fecha, campo: Campo): boolean {

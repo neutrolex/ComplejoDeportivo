@@ -17,7 +17,7 @@ const FALTANTES_A_LA_VISTA = 5
 
 // Las cuentas para los dueños: si el negocio sube o baja, y por qué.
 export function Cuentas() {
-  const { cierres, hoy, cubiertoDesde, cargarDesde } = useSistema()
+  const { cierres, ingresos, hoy, cubiertoDesde, cargarDesde } = useSistema()
   const mesActual = primerDiaDelMes(hoy)
   const [mes, setMes] = useState(mesActual)
   const [detalle, setDetalle] = useState<Fecha | null>(null)
@@ -29,20 +29,20 @@ export function Cuentas() {
   const cargando = cubiertoDesde > inicio
 
   const anterior = mesesAtras(mes, 1)
-  const cuentas = useMemo(() => cuentasDelMes(cierres, mes, hoy), [cierres, mes, hoy])
-  const antes = useMemo(() => cuentasDelMes(cierres, anterior, hoy), [cierres, anterior, hoy])
-  const estimado = useMemo(() => (mes === mesActual ? estimarCierreDelMes(cierres, hoy) : null), [cierres, hoy, mes, mesActual])
+  const cuentas = useMemo(() => cuentasDelMes(ingresos, mes, hoy), [ingresos, mes, hoy])
+  const antes = useMemo(() => cuentasDelMes(ingresos, anterior, hoy), [ingresos, anterior, hoy])
+  const estimado = useMemo(() => (mes === mesActual ? estimarCierreDelMes(ingresos, hoy) : null), [ingresos, hoy, mes, mesActual])
   const faltantes = useMemo(() => cierresFaltantes(cierres, mes, hoy), [cierres, mes, hoy])
   const meses = useMemo(() => Array.from({ length: MESES_EN_GRAFICO }, (_, i) => {
     const inicioMes = mesesAtras(finGrafico, MESES_EN_GRAFICO - 1 - i)
-    const totales = sumarMontos(cierres.filter(({ fecha }) => fecha >= inicioMes && fecha <= ultimoDiaDelMes(inicioMes)))
+    const totales = sumarMontos(ingresos.filter(({ fecha }) => fecha >= inicioMes && fecha <= ultimoDiaDelMes(inicioMes)))
     const nombre = nombreDelMes(inicioMes)
     return { clave: inicioMes, nombre: conMayuscula(nombre.slice(0, 3)), detalle: inicioMes.slice(0, 4), descripcion: `${nombre} de ${inicioMes.slice(0, 4)}`, totales }
-  }), [cierres, finGrafico])
+  }), [ingresos, finGrafico])
 
   const nombre = nombreDelMes(mes)
   const nombreAntes = nombreDelMes(anterior)
-  const hayAntes = cierres.some(({ fecha }) => fecha < mes)
+  const hayAntes = ingresos.some(({ fecha }) => fecha < mes)
   const siguiente = mesesAtras(mes, -1)
 
   return (
@@ -87,7 +87,7 @@ export function Cuentas() {
       {cuentas.diasTrabajados > 0 && antes.diasTrabajados > 0 && !cargando && <Lectura cuentas={cuentas} antes={antes} nombreAntes={nombreAntes} />}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <PorCampo cuentas={cuentas} antes={antes} nombreAntes={nombreAntes} />
+        <Origen cuentas={cuentas} antes={antes} nombreAntes={nombreAntes} />
         <PorMes meses={meses} mes={mes} alElegir={setMes} />
         <PorDiaDeLaSemana cuentas={cuentas} />
         <Tarjeta titulo="Yape o efectivo" explicacion={`Cómo pagaron en ${nombre}.`} Icono={ChartPie}>
@@ -109,10 +109,11 @@ export function Cuentas() {
   )
 }
 
-// La conclusión en palabras: hacia dónde va el mes y qué campo pesa más en ese cambio.
+// La conclusión en palabras: hacia dónde va el mes y qué pesa más en ese cambio.
 function Lectura({ cuentas, antes, nombreAntes }: { cuentas: CuentasDelMes; antes: CuentasDelMes; nombreAntes: string }) {
   const cambio = cuentas.promedioPorDia - antes.promedioPorDia
-  const cambios = cuentas.campos.map(({ campo, promedioPorDia }, i) => ({ campo, cambio: promedioPorDia - (antes.campos[i]?.promedioPorDia ?? 0) }))
+  const cambios = cuentas.campos.map(({ campo, promedioPorDia }, i) => ({ nombre: `el campo ${campo}`, cambio: promedioPorDia - (antes.campos[i]?.promedioPorDia ?? 0) }))
+  cambios.push({ nombre: 'los otros ingresos', cambio: cuentas.otros.promedioPorDia - antes.otros.promedioPorDia })
   const responsable = cambios.reduce((mayor, otro) => ((cambio >= 0 ? otro.cambio > mayor.cambio : otro.cambio < mayor.cambio) ? otro : mayor))
   return (
     <p className="vidrio flex items-start gap-3 rounded-3xl px-4 py-3 text-pretty text-secundario">
@@ -120,7 +121,7 @@ function Lectura({ cuentas, antes, nombreAntes }: { cuentas: CuentasDelMes; ante
       {cambio === 0 ? <span>Cada día deja lo mismo que en {nombreAntes}.</span> : (
         <span>
           Cada día deja <strong className="cifra text-tinta">{formatearSoles(Math.abs(cambio))} {cambio > 0 ? 'más' : 'menos'}</strong> que en {nombreAntes}.{' '}
-          El campo que más {cambio > 0 ? 'subió' : 'bajó'} es el <strong className="text-tinta">{responsable.campo}</strong>:{' '}
+          Lo que más {cambio > 0 ? 'subió' : 'bajó'}: <strong className="text-tinta">{responsable.nombre}</strong>,{' '}
           <span className="cifra">{formatearSoles(Math.abs(responsable.cambio))}</span> {responsable.cambio >= 0 ? 'más' : 'menos'} por día.
         </span>
       )}
@@ -128,15 +129,19 @@ function Lectura({ cuentas, antes, nombreAntes }: { cuentas: CuentasDelMes; ante
   )
 }
 
-function PorCampo({ cuentas, antes, nombreAntes }: { cuentas: CuentasDelMes; antes: CuentasDelMes; nombreAntes: string }) {
-  const maximo = Math.max(...cuentas.campos.map(({ totales }) => totales.total), 1)
+function Origen({ cuentas, antes, nombreAntes }: { cuentas: CuentasDelMes; antes: CuentasDelMes; nombreAntes: string }) {
+  const filas = [
+    ...cuentas.campos.map(({ campo, ...cuenta }, i) => ({ nombre: `Campo ${campo}`, ...cuenta, antes: antes.campos[i]?.promedioPorDia ?? 0 })),
+    { nombre: 'Otros ingresos', ...cuentas.otros, antes: antes.otros.promedioPorDia },
+  ]
+  const maximo = Math.max(...filas.map(({ totales }) => totales.total), 1)
   return (
-    <Tarjeta titulo="Cuánto deja cada campo" explicacion={`La flecha compara su promedio por día con ${nombreAntes}.`} Icono={LandPlot}>
+    <Tarjeta titulo="De dónde viene el ingreso" explicacion={`Cada campo y los otros ingresos. La flecha compara el promedio por día con ${nombreAntes}.`} Icono={LandPlot}>
       <ul className="grid gap-4">
-        {cuentas.campos.map(({ campo, totales, promedioPorDia }, i) => (
-          <li key={campo} className="grid gap-1.5">
+        {filas.map(({ nombre, totales, promedioPorDia, antes: promedioAntes }) => (
+          <li key={nombre} className="grid gap-1.5">
             <div className="flex flex-wrap items-center gap-x-2">
-              <strong>Campo {campo}</strong><Variacion porciento={variacion(promedioPorDia, antes.campos[i]?.promedioPorDia ?? 0)} />
+              <strong>{nombre}</strong><Variacion porciento={variacion(promedioPorDia, promedioAntes)} />
               <span className="cifra ml-auto font-bold">{formatearSoles(totales.total)}</span>
             </div>
             <BarraRepartida totales={totales} parte={totales.total / maximo} />

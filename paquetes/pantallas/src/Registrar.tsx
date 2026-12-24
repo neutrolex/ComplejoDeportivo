@@ -1,10 +1,11 @@
 import {
-  CAMPOS, claveCierre, errorDeCierre, formatearFechaLarga, formatearMonto, formatearSoles, leerMonto, sumarMontos,
+  CAMPOS, claveCierre, errorDeCierre, formatearFechaLarga, formatearMonto, formatearSoles, leerMonto, resumirDia, sumarMontos,
   type Campo, type Cierre, type Fecha, type Montos,
 } from '@complejo/dominio'
 import { Boton, Cifra, Confirmacion, Entrada, IconoMetodo, NOMBRE_METODO, PlanoCampos, Tarjeta } from '@complejo/ui'
 import { ArrowRight, LandPlot, PencilLine, Wallet } from 'lucide-react'
 import { useState } from 'react'
+import { TarjetaOtros } from './OtrosIngresos.tsx'
 import { Pagina } from './Pagina.tsx'
 import { estaPendiente, useSistema, type Borrador, type CierreNuevo } from './Sistema.tsx'
 
@@ -24,7 +25,7 @@ function borradorDe(cierre: Cierre | undefined): Borrador {
 }
 
 export function Registrar({ fechaInicial }: { fechaInicial?: Fecha }) {
-  const { hoy, cierres, pendientes, borradores, editarBorrador, guardarCierres, avisar, enLinea } = useSistema()
+  const { hoy, cierres, ingresos, pendientes, borradores, editarBorrador, guardarCierres, avisar, enLinea } = useSistema()
   const [fecha, setFecha] = useState(fechaInicial ?? hoy)
   const [campo, setCampo] = useState<Campo>(1)
   const [revisando, setRevisando] = useState(false)
@@ -40,7 +41,8 @@ export function Registrar({ fechaInicial }: { fechaInicial?: Fecha }) {
   })
   const actual = filas.find((fila) => fila.campo === campo)
   const valores = actual?.borrador ?? borradorDe(actual?.guardado)
-  const totales = sumarMontos(filas.flatMap(({ montos }) => montos ?? []))
+  const { otros } = resumirDia(ingresos, fecha)
+  const totales = sumarMontos([...filas.flatMap(({ montos }) => montos ?? []), ...otros])
   const cambios = filas.flatMap(({ campo: numero, cambio, borrador, guardado }): (CierreNuevo & { antes?: Cierre })[] => (
     cambio && borrador ? [{ fecha, campo: numero, montos: cambio, versionBase: borrador.versionBase, antes: guardado }] : []
   ))
@@ -57,9 +59,11 @@ export function Registrar({ fechaInicial }: { fechaInicial?: Fecha }) {
   }
 
   return (
-    <Pagina titulo="Registrar cierre" detalle="Elige el día y anota lo que entró en cada campo.">
-      <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Tarjeta titulo="Elige un campo" explicacion="Toca un campo para escribir sus montos." Icono={LandPlot}>
+    <Pagina titulo="Registrar cierre" detalle="Elige el día, anota lo que entró en cada campo y los otros ingresos.">
+      {/* En el celular: plano, montos del campo, otros ingresos y total. En pantalla grande, dos columnas. */}
+      <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-4 md:max-xl:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-xl:contents">
+        <Tarjeta className="md:max-xl:col-span-2" titulo="Elige un campo" explicacion="Toca un campo para escribir sus montos." Icono={LandPlot}>
           <div className="mb-6 max-w-56">
             <Entrada
               etiqueta="Día del cierre" type="date" max={hoy} value={fecha} error={errorFecha}
@@ -71,9 +75,11 @@ export function Registrar({ fechaInicial }: { fechaInicial?: Fecha }) {
             seleccionado={campo} alElegir={setCampo}
           />
         </Tarjeta>
+        <TarjetaOtros className="max-md:order-2 md:max-xl:order-3 md:max-xl:col-span-2" key={fecha} fecha={fecha} otros={otros} bloqueada={errorFecha !== null} />
+        </div>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
-          <Tarjeta titulo={`Campo ${campo}`} Icono={PencilLine}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-xl:contents">
+          <Tarjeta className="max-xl:order-1" titulo={`Campo ${campo}`} Icono={PencilLine}>
             <div className="grid gap-4">
               {METODOS.map((metodo) => (
                 <Entrada
@@ -95,7 +101,7 @@ export function Registrar({ fechaInicial }: { fechaInicial?: Fecha }) {
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo="Total del día" Icono={Wallet}>
+          <Tarjeta className="max-md:order-3 md:max-xl:order-2" titulo="Total del día" Icono={Wallet}>
             <dl className="grid gap-2">
               {METODOS.map((metodo) => (
                 <div key={metodo} className="flex items-center justify-between">
@@ -103,6 +109,7 @@ export function Registrar({ fechaInicial }: { fechaInicial?: Fecha }) {
                   <dd><Cifra monto={totales[metodo]} className="font-bold" /></dd>
                 </div>
               ))}
+              {otros.length > 0 && <p className="cifra text-sm text-suave">Incluye {formatearSoles(sumarMontos(otros).total)} de otros ingresos.</p>}
               <div className="mt-1 flex items-baseline justify-between border-t border-borde pt-3">
                 <dt className="font-bold">Todo junto</dt>
                 <dd><Cifra monto={totales.total} className="text-2xl font-bold tracking-tight" /></dd>

@@ -1,4 +1,4 @@
-import { compararConMesAnterior, conMayuscula, formatearSoles, mesesAtras, nombreDelMes, ultimoDiaConCierre } from '@complejo/dominio'
+import { compararConMesAnterior, conMayuscula, formatearSoles, mesesAtras, nombreDelMes, ultimoDiaConIngresos } from '@complejo/dominio'
 import { BarraRepartida, Boton, Cifra, CurvaMes, Leyenda, Tarjeta } from '@complejo/ui'
 import { Table2, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -6,10 +6,10 @@ import { useSistema } from './Sistema.tsx'
 
 // Todo el mes anterior frente a lo que va de este.
 export function TarjetaMes() {
-  const { cierres, hoy } = useSistema()
+  const { ingresos, hoy } = useSistema()
   const [enTabla, setEnTabla] = useState(false)
-  const corte = ultimoDiaConCierre(cierres, hoy)
-  const { anterior, actual, dias } = useMemo(() => compararConMesAnterior(cierres, corte), [cierres, corte])
+  const corte = ultimoDiaConIngresos(ingresos, hoy)
+  const { anterior, actual, dias } = useMemo(() => compararConMesAnterior(ingresos, corte), [ingresos, corte])
   const mes = nombreDelMes(corte)
   const mesAnterior = nombreDelMes(mesesAtras(corte, 1))
   const falta = anterior.total - actual.total

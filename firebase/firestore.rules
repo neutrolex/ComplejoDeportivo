@@ -21,6 +21,11 @@ service cloud.firestore {
     function montoValido(monto) {
       return monto is int && monto >= 0 && monto <= 9999999;
     }
+    function fechaReal(texto) {
+      return texto is string
+        && texto.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && timestamp.date(int(texto[0:4]), int(texto[5:7]), int(texto[8:10])) <= request.time;
+    }
     function firmado(datos) {
       return datos.autorUid == request.auth.uid
         && datos.autorNombre == ficha().nombre
@@ -56,11 +61,6 @@ service cloud.firestore {
       function montos(datos) {
         return {'yape': datos.yape, 'efectivo': datos.efectivo};
       }
-      function fechaReal(texto) {
-        return texto is string
-          && texto.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && timestamp.date(int(texto[0:4]), int(texto[5:7]), int(texto[8:10])) <= request.time;
-      }
       function cierreValido(datos) {
         return datos.keys().hasOnly(['fecha', 'campo', 'yape', 'efectivo', 'version',
             'operacionId', 'autorUid', 'autorNombre', 'actualizadoEn'])
@@ -77,6 +77,30 @@ service cloud.firestore {
         && conHistorial('cierre', clave,
              resource == null ? null : montos(resource.data),
              montos(request.resource.data));
+      allow delete: if false;
+    }
+
+    // Ingresos que no vienen de un campo. Quitar uno es dejarlo en cero: nada se borra.
+    match /otros/{id} {
+      function valor(datos) {
+        return {'fecha': datos.fecha, 'observacion': datos.observacion, 'yape': datos.yape, 'efectivo': datos.efectivo};
+      }
+      function otroValido(datos) {
+        return datos.keys().hasOnly(['fecha', 'observacion', 'yape', 'efectivo', 'version',
+            'operacionId', 'autorUid', 'autorNombre', 'actualizadoEn'])
+          && datos.observacion is string && datos.observacion.size() >= 1 && datos.observacion.size() <= 120
+          && fechaReal(datos.fecha)
+          && (resource == null || datos.fecha == resource.data.fecha)
+          && montoValido(datos.yape) && montoValido(datos.efectivo);
+      }
+      allow read: if activo();
+      allow create, update: if activo()
+        && otroValido(request.resource.data)
+        && firmado(request.resource.data)
+        && versionSiguiente()
+        && conHistorial('otro', id,
+             resource == null ? null : valor(resource.data),
+             valor(request.resource.data));
       allow delete: if false;
     }
 
@@ -113,13 +137,15 @@ service cloud.firestore {
       function documentoAfectado() {
         return request.resource.data.tipo == 'cierre'
           ? getAfter(/databases/$(base)/documents/cierres/$(request.resource.data.documento))
+          : request.resource.data.tipo == 'otro'
+          ? getAfter(/databases/$(base)/documents/otros/$(request.resource.data.documento))
           : getAfter(/databases/$(base)/documents/academias/$(request.resource.data.documento));
       }
       allow read: if activo();
       allow create: if activo()
         && request.resource.data.keys().hasOnly(['tipo', 'documento', 'version', 'anterior',
              'nuevo', 'autorUid', 'autorNombre', 'actualizadoEn'])
-        && request.resource.data.tipo in ['cierre', 'academia']
+        && request.resource.data.tipo in ['cierre', 'otro', 'academia']
         && firmado(request.resource.data)
         && documentoAfectado().data.operacionId == operacionId;
       allow update, delete: if false;

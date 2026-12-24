@@ -1,4 +1,4 @@
-import { documentoDe, type Campo, type Centimos, type Fecha, type Montos, type Operacion } from '@complejo/dominio'
+import { documentoDe, type Campo, type Centimos, type Fecha, type Montos, type Operacion, type ValorOtro } from '@complejo/dominio'
 import { liveQuery } from 'dexie'
 import type { AlmacenPendientes, Pendiente } from './almacen.ts'
 import type { ResultadoEnvio } from './enviar.ts'
@@ -32,6 +32,11 @@ export class ColaPendientes {
 
   registrarCierre(fecha: Fecha, campo: Campo, valor: Montos, versionBase: number): Promise<void> {
     return this.agregar({ ...this.nueva(versionBase), tipo: 'cierre', fecha, campo, valor })
+  }
+
+  // Sirve para agregar (id nuevo, versionBase 0), corregir y quitar (montos en cero).
+  registrarOtro(otroId: string, fecha: Fecha, valor: ValorOtro, versionBase: number): Promise<void> {
+    return this.agregar({ ...this.nueva(versionBase), tipo: 'otro', otroId, fecha, valor })
   }
 
   registrarDeuda(academiaId: string, deuda: Centimos, versionBase: number): Promise<void> {

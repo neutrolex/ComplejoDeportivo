@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import {
-  deudaTotal, errorDeCierre, resumirDia, resumirSemana, ultimoDiaConCierre, type Campo, type Cierre,
+  deudaTotal, errorDeCierre, resumirDia, resumirSemana, ultimoDiaConIngresos, type Campo, type Cierre,
 } from '../src/index.ts'
 
 function cierre(fecha: string, campo: Campo, yape: number, efectivo: number): Cierre {
@@ -28,9 +28,9 @@ it('la semana va de lunes a domingo, aunque falten cierres o cambie el año', ()
 })
 
 it('antes del cierre de hoy el último día es ayer, sin salirse del mes', () => {
-  expect(ultimoDiaConCierre([cierre('2026-12-22', 1, 1, 0)], '2026-12-23')).toBe('2026-12-22')
-  expect(ultimoDiaConCierre([cierre('2026-12-23', 1, 1, 0)], '2026-12-23')).toBe('2026-12-23')
-  expect(ultimoDiaConCierre([], '2027-01-01')).toBe('2027-01-01')
+  expect(ultimoDiaConIngresos([cierre('2026-12-22', 1, 1, 0)], '2026-12-23')).toBe('2026-12-22')
+  expect(ultimoDiaConIngresos([cierre('2026-12-23', 1, 1, 0)], '2026-12-23')).toBe('2026-12-23')
+  expect(ultimoDiaConIngresos([], '2027-01-01')).toBe('2027-01-01')
 })
 
 it('valida un cierre antes de guardarlo', () => {

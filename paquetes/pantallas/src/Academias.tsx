@@ -53,7 +53,7 @@ export function Academias({ puedeAdministrar = false }: { puedeAdministrar?: boo
       <Dialogo
         abierto={abierta !== null} alCerrar={() => setAbierta(null)}
         titulo={abierta === 'nueva' ? 'Agregar academia' : abierta?.nombre ?? ''}
-        detalle="La deuda no cambia los ingresos. Si pagó, anota ese dinero en el cierre del campo."
+        detalle="La deuda no cambia los ingresos. Si pagó, anota ese dinero en Registrar, en Otros ingresos."
       >
         {abierta && <Formulario key={abierta === 'nueva' ? 'nueva' : abierta.id} academia={abierta === 'nueva' ? null : abierta} puedeAdministrar={puedeAdministrar} alTerminar={() => setAbierta(null)} />}
       </Dialogo>

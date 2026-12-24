@@ -1,4 +1,4 @@
-import type { Academia, Cierre, Fecha } from '@complejo/dominio'
+import type { Academia, Cierre, Fecha, OtroIngreso } from '@complejo/dominio'
 import {
   collection, limit, onSnapshot, orderBy, query, where,
   type DocumentData, type Firestore, type Query, type Timestamp,
@@ -11,7 +11,7 @@ export interface Lectura<T> {
 
 export interface LineaHistorial {
   id: string
-  tipo: 'cierre' | 'academia'
+  tipo: 'cierre' | 'otro' | 'academia'
   documento: string
   version: number
   anterior: Record<string, unknown> | null
@@ -39,6 +39,13 @@ export function observarCierres(db: Firestore, desde: Fecha, avisar: Avisar<Cier
   const consulta = query(collection(db, 'cierres'), where('fecha', '>=', desde), orderBy('fecha', 'desc'))
   return observar(consulta, (_id, { fecha, campo, yape, efectivo, version }): Cierre => (
     { fecha, campo, yape, efectivo, version }
+  ), avisar, alFallar)
+}
+
+export function observarOtros(db: Firestore, desde: Fecha, avisar: Avisar<OtroIngreso>, alFallar: AlFallar) {
+  const consulta = query(collection(db, 'otros'), where('fecha', '>=', desde), orderBy('fecha', 'desc'))
+  return observar(consulta, (id, { fecha, observacion, yape, efectivo, version }): OtroIngreso => (
+    { id, fecha, observacion, yape, efectivo, version }
   ), avisar, alFallar)
 }
 
