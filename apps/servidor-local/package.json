@@ -1,0 +1,13 @@
+{
+  "name": "@complejo/servidor-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@complejo/dominio": "*",
+    "@hono/node-server": "^2.1.13",
+    "firebase-admin": "^14.7.0",
+    "hono": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

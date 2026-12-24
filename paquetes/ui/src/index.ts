@@ -1,0 +1,6 @@
+export * from './cn.ts'
+export * from './Tema.tsx'
+export * from './componentes/Boton.tsx'
+export * from './componentes/Dialogo.tsx'
+export * from './componentes/Entrada.tsx'
+export * from './componentes/Confirmacion.tsx'

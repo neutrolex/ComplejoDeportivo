@@ -1,0 +1,128 @@
+rules_version = '2';
+
+// Quién puede leer y escribir. Firebase aplica estas reglas en sus servidores:
+// aunque alguien modifique la app, no puede saltárselas.
+service cloud.firestore {
+  match /databases/{base}/documents {
+
+    // Solo cuenta quien tiene ficha activa, y las fichas se crean desde la laptop.
+    function ficha() {
+      return get(/databases/$(base)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function activo() {
+      return request.auth != null
+        && exists(/databases/$(base)/documents/usuarios/$(request.auth.uid))
+        && ficha().activo == true;
+    }
+    function admin() {
+      return activo() && ficha().rol == 'admin';
+    }
+
+    function montoValido(monto) {
+      return monto is int && monto >= 0 && monto <= 9999999;
+    }
+    function firmado(datos) {
+      return datos.autorUid == request.auth.uid
+        && datos.autorNombre == ficha().nombre
+        && datos.actualizadoEn == request.time;
+    }
+    function versionSiguiente() {
+      return resource == null
+        ? request.resource.data.version == 1
+        : request.resource.data.version == resource.data.version + 1;
+    }
+
+    // Todo cambio se guarda junto con su línea de historial, en la misma operación.
+    function rutaHistorial() {
+      return /databases/$(base)/documents/historial/$(request.resource.data.operacionId);
+    }
+    function conHistorial(tipo, documento, anterior, nuevo) {
+      let linea = getAfter(rutaHistorial()).data;
+      return !exists(rutaHistorial())
+        && linea.tipo == tipo
+        && linea.documento == documento
+        && linea.version == request.resource.data.version
+        && linea.anterior == anterior
+        && linea.nuevo == nuevo;
+    }
+
+    match /usuarios/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      allow write: if false; // solo el servidor de la laptop
+    }
+
+    match /cierres/{clave} {
+      function montos(datos) {
+        return {'yape': datos.yape, 'efectivo': datos.efectivo};
+      }
+      function fechaReal(texto) {
+        return texto is string
+          && texto.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && timestamp.date(int(texto[0:4]), int(texto[5:7]), int(texto[8:10])) <= request.time;
+      }
+      function cierreValido(datos) {
+        return datos.keys().hasOnly(['fecha', 'campo', 'yape', 'efectivo', 'version',
+            'operacionId', 'autorUid', 'autorNombre', 'actualizadoEn'])
+          && datos.campo is int && datos.campo >= 1 && datos.campo <= 4
+          && fechaReal(datos.fecha)
+          && clave == datos.fecha + '_' + string(datos.campo)
+          && montoValido(datos.yape) && montoValido(datos.efectivo);
+      }
+      allow read: if activo();
+      allow create, update: if activo()
+        && cierreValido(request.resource.data)
+        && firmado(request.resource.data)
+        && versionSiguiente()
+        && conHistorial('cierre', clave,
+             resource == null ? null : montos(resource.data),
+             montos(request.resource.data));
+      allow delete: if false;
+    }
+
+    match /academias/{id} {
+      function valor(datos) {
+        return {'nombre': datos.nombre, 'deuda': datos.deuda, 'activa': datos.activa};
+      }
+      function academiaValida(datos) {
+        return datos.keys().hasOnly(['nombre', 'deuda', 'activa', 'version',
+            'operacionId', 'autorUid', 'autorNombre', 'actualizadoEn'])
+          && datos.nombre is string && datos.nombre.size() >= 1 && datos.nombre.size() <= 80
+          && datos.activa is bool
+          && montoValido(datos.deuda);
+      }
+      // Un usuario solo cambia la deuda; el nombre y el estado son del administrador.
+      function soloCambiaDeuda() {
+        return resource != null
+          && request.resource.data.nombre == resource.data.nombre
+          && request.resource.data.activa == resource.data.activa;
+      }
+      allow read: if activo();
+      allow create, update: if activo()
+        && (admin() || soloCambiaDeuda())
+        && academiaValida(request.resource.data)
+        && firmado(request.resource.data)
+        && versionSiguiente()
+        && conHistorial('academia', id,
+             resource == null ? null : valor(resource.data),
+             valor(request.resource.data));
+      allow delete: if false;
+    }
+
+    match /historial/{operacionId} {
+      function documentoAfectado() {
+        return request.resource.data.tipo == 'cierre'
+          ? getAfter(/databases/$(base)/documents/cierres/$(request.resource.data.documento))
+          : getAfter(/databases/$(base)/documents/academias/$(request.resource.data.documento));
+      }
+      allow read: if activo();
+      allow create: if activo()
+        && request.resource.data.keys().hasOnly(['tipo', 'documento', 'version', 'anterior',
+             'nuevo', 'autorUid', 'autorNombre', 'actualizadoEn'])
+        && request.resource.data.tipo in ['cierre', 'academia']
+        && firmado(request.resource.data)
+        && documentoAfectado().data.operacionId == operacionId;
+      allow update, delete: if false;
+    }
+  }
+}

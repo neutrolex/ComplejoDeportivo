@@ -1,0 +1,12 @@
+{
+  "name": "@complejo/datos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@complejo/dominio": "*",
+    "dexie": "^4.4.7",
+    "firebase": "^13.5.1"
+  }
+}

@@ -1,24 +1,27 @@
-# PHP
-vendor/
-composer.lock
-
-# Variables de entorno / secretos
-.env
-*.env.local
-
-# Node / React
+# Dependencias y compilados
 node_modules/
 dist/
 .vite/
 
-# Editor / SO
+# Secretos: la clave de administrador de Firebase NUNCA va en Git
+.env
+*.env.local
+clave-firebase*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.jks
+*.keystore
+
+# Emulador de Firebase
+.firebase/
+*-debug.log
+
+# Editor / sistema
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# Config local de herramientas de IA (puede contener API keys)
+# Herramientas de IA y worktrees
 .codex/
-
-# Worktrees locales (aislamiento de features en desarrollo)
 .worktrees/
