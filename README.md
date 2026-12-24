@@ -36,7 +36,7 @@ anotaron montos distintos para el mismo campo y día, ninguno se pisa: se elige 
 | `apps/servidor-local` | Solo corre en la laptop: usuarios y respaldos |
 | `firebase` | Reglas que deciden quién puede leer y escribir |
 | `apps/web` | La web del administrador, con la pantalla de usuarios |
-| `paquetes/pantallas` | Inicio, Registrar, Academias e Historial: las comparten la web y la app |
+| `paquetes/pantallas` | Inicio, Registrar, Cuentas, Academias e Historial: las comparten la web y la app |
 | `paquetes/ui` | Componentes visuales compartidos por la web y la app |
 
 ## Comandos
@@ -45,6 +45,7 @@ anotaron montos distintos para el mismo campo y día, ninguno se pisa: se elige 
 npm install         # la primera vez
 npm run verificar   # revisa tipos, estilo y pruebas a la vez
 npm run crear-admin -- <usuario> "<nombre>"   # crea el primer administrador
+npm run publicar-reglas   # sube firebase/firestore.rules; hazlo cada vez que las cambies
 npm run restaurar -- "<respaldo.json>"        # recupera un respaldo en una base vacía
 ```
 
@@ -67,6 +68,6 @@ Están en `%LOCALAPPDATA%\ComplejoDeportivo\`, fuera de OneDrive y de Git:
 | Los colores | `paquetes/ui/src/estilos.css` |
 | El orden de los campos en el plano | `paquetes/ui/src/componentes/PlanoCampos.tsx` |
 | Quién puede leer o cambiar cada dato | `firebase/firestore.rules` |
-| Cómo se compara un mes con otro | `paquetes/dominio/src/resumen.ts` → `resumirMes` |
+| Las cuentas para los dueños y la comparación de meses | `paquetes/dominio/src/metricas.ts` |
 
 El dinero siempre se guarda en céntimos enteros: S/ 12.50 es `1250`.

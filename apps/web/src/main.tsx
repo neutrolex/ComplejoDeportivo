@@ -30,14 +30,11 @@ function Pantalla() {
 }
 
 const demo = import.meta.env.MODE === 'demo'
-const proyecto = demo ? PROYECTO_DEMO : PROYECTO
 const raiz = createRoot(document.getElementById('raiz') as HTMLElement)
 raiz.render(
   <StrictMode>
     <ProveedorTema>
-      {proyecto
-        ? <Acceso conexion={conectar(proyecto, demo)} soloAdmin><Marco enlaces={ENLACES}><Pantalla /></Marco></Acceso>
-        : <p className="p-10">Falta conectar el proyecto de Firebase (paquetes/datos/src/proyecto.ts).</p>}
+      <Acceso conexion={conectar(demo ? PROYECTO_DEMO : PROYECTO, demo)} soloAdmin><Marco enlaces={ENLACES}><Pantalla /></Marco></Acceso>
     </ProveedorTema>
   </StrictMode>,
 )
