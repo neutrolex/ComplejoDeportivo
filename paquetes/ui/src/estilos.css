@@ -142,6 +142,9 @@
 }
 @media (forced-colors: active) { .ambiente { display: none; } }
 
+/* Con el teclado abierto queda poca pantalla: el menú de abajo se aparta mientras se escribe. */
+@media (max-height: 640px) { body:has(input:focus) .barra-inferior { display: none; } }
+
 /* Vidrio: "vidrio" para tarjetas, "vidrio-menu" para el menú y las barras. */
 @utility vidrio {
   border: 1px solid var(--filo);

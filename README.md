@@ -36,6 +36,7 @@ anotaron montos distintos para el mismo campo y día, ninguno se pisa: se elige 
 | `apps/servidor-local` | Solo corre en la laptop: usuarios y respaldos |
 | `firebase` | Reglas que deciden quién puede leer y escribir |
 | `apps/web` | La web del administrador, con la pantalla de usuarios |
+| `apps/movil` | La app Android. `apps/movil/android` es la carpeta que se abre en Android Studio |
 | `paquetes/pantallas` | Inicio, Registrar, Cuentas, Academias e Historial: las comparten la web y la app |
 | `paquetes/ui` | Componentes visuales compartidos por la web y la app |
 
@@ -46,6 +47,8 @@ npm install         # la primera vez
 npm run verificar   # revisa tipos, estilo y pruebas a la vez
 npm run crear-admin -- <usuario> "<nombre>"   # crea el primer administrador
 npm run publicar-reglas   # sube firebase/firestore.rules; hazlo cada vez que las cambies
+npm run app               # arma la app: entrega/ComplejoDeportivo-<versión>.apk
+npm run app:pruebas       # app aparte que solo habla con el simulador
 npm run restaurar -- "<respaldo.json>"        # recupera un respaldo en una base vacía
 ```
 
@@ -56,7 +59,17 @@ npm run restaurar -- "<respaldo.json>"        # recupera un respaldo en una base
 Están en `%LOCALAPPDATA%\ComplejoDeportivo\`, fuera de OneDrive y de Git:
 
 - `clave-firebase.json`: da control total de los datos. No la compartas.
+- `firma-app.keystore` y `firma-app.properties`: la firma de la app. Si se pierden, no se podrá
+  actualizar la app sin desinstalarla de cada celular. **Guarda una copia de los dos en un USB.**
 - `respaldos\`: las últimas 30 copias. Incluyen los datos, pero no las contraseñas.
+
+## Sacar una versión nueva de la app
+
+1. Sube el número de `version` en `apps/movil/package.json` (por ejemplo, de `1.0.0` a `1.0.1`).
+2. Ejecuta `npm run app`.
+3. Envía el archivo de `entrega/` a cada celular y ábrelo. Se instala encima, sin perder datos.
+
+Funciona en Android 8 o más nuevo.
 
 ## Dónde cambiar cada regla
 

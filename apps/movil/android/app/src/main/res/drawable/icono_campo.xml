@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El sello del sistema: un campo visto desde arriba. Es el mismo dibujo de Marca.tsx. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="24" android:pivotY="24" android:scaleX="1.5" android:scaleY="1.5" android:translateX="30" android:translateY="30">
+        <path android:pathData="M14.5,8H33.5A2.5,2.5 0 0,1 36,10.5V37.5A2.5,2.5 0 0,1 33.5,40H14.5A2.5,2.5 0 0,1 12,37.5V10.5A2.5,2.5 0 0,1 14.5,8ZM12,24H36M19,8V13H29V8M19,40V35H29V40"
+            android:strokeColor="#F2F7FF" android:strokeWidth="2.4" />
+        <path android:pathData="M18.8,24a5.2,5.2 0 1,0 10.4,0a5.2,5.2 0 1,0 -10.4,0Z" android:fillColor="#FF8A4C" />
+    </group>
+</vector>

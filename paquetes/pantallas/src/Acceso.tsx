@@ -1,15 +1,19 @@
-import { entrar, mensajeDeError, observarSesion, salir, type Conexion, type EstadoSesion } from '@complejo/datos'
+import { borrarCopiaLocal, entrar, mensajeDeError, observarSesion, salir, type Conexion, type EstadoSesion } from '@complejo/datos'
 import { Boton, duracion, Entrada, gsap, Marca, useGSAP } from '@complejo/ui'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { BotonTema } from './Navegacion.tsx'
 import { ProveedorSistema } from './Sistema.tsx'
 
+const HAY_COPIA = 'hay-copia-local'
+const AVISO = 'aviso-al-entrar'
+
 // Muestra el sistema solo a quien inició sesión. soloAdmin: para la web de la laptop.
-export function Acceso({ conexion, soloAdmin = false, children }: {
-  conexion: Conexion; soloAdmin?: boolean; children: ReactNode
+// borrarCopiaAlSalir: para la app. Un celular sin sesión no debe quedarse con los montos.
+export function Acceso({ conexion, soloAdmin = false, borrarCopiaAlSalir = false, children }: {
+  conexion: Conexion; soloAdmin?: boolean; borrarCopiaAlSalir?: boolean; children: ReactNode
 }) {
   const [estado, setEstado] = useState<EstadoSesion | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [aviso, setAviso] = useState(() => sessionStorage.getItem(AVISO))
 
   useEffect(() => observarSesion(conexion, setEstado, (error) => setAviso(mensajeDeError(error))), [conexion])
   useEffect(() => {
@@ -21,6 +25,19 @@ export function Acceso({ conexion, soloAdmin = false, children }: {
       void salir(conexion)
     }
   }, [estado, conexion, soloAdmin])
+
+  useEffect(() => {
+    if (!borrarCopiaAlSalir) return
+    if (estado?.tipo === 'activa') {
+      localStorage.setItem(HAY_COPIA, 'si')
+      sessionStorage.removeItem(AVISO)
+    } else if (estado?.tipo === 'sin-entrar' && localStorage.getItem(HAY_COPIA)) {
+      if (aviso) sessionStorage.setItem(AVISO, aviso) // para que se siga viendo tras recargar
+      void borrarCopiaLocal(conexion)
+        .then(() => { localStorage.removeItem(HAY_COPIA); window.location.replace('#/'); window.location.reload() })
+        .catch((error: unknown) => console.error('No se pudo borrar la copia local', error))
+    }
+  }, [estado, aviso, conexion, borrarCopiaAlSalir])
 
   if (!estado) {
     return (
@@ -69,7 +86,7 @@ function Entrar({ conexion, aviso, alIntentar }: { conexion: Conexion; aviso: st
       <div className="ambiente ambiente-entrada" aria-hidden />
       <span data-luz aria-hidden className="absolute left-[18%] top-[12%] size-72 rounded-full bg-nota/25 blur-3xl" />
       <span data-luz aria-hidden className="absolute bottom-[10%] right-[14%] size-80 rounded-full bg-acento/18 blur-3xl" />
-      <BotonTema className="absolute right-4 top-4" />
+      <BotonTema className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))]" />
       <form onSubmit={(evento) => void enviar(evento)} className="vidrio relative grid w-full max-w-[460px] gap-4 rounded-[28px] px-6 py-8">
         <div data-entrada className="grid justify-items-center gap-3 text-center">
           <Marca className="size-24" />

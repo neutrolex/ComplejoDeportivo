@@ -1,0 +1,12 @@
+{
+  "appId": "pe.complejodeportivo.cierres",
+  "appName": "Complejo Deportivo",
+  "webDir": "dist",
+  "backgroundColor": "#071222",
+  "loggingBehavior": "debug",
+  "server": { "errorPath": "actualizar.html" },
+  "android": { "minWebViewVersion": 111 },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" }
+  }
+}

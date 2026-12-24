@@ -17,6 +17,11 @@ clave-firebase*.json
 .firebase/
 *-debug.log
 
+# App: el instalable y su firma
+*.apk
+*.aab
+entrega/
+
 # Editor / sistema
 .vscode/
 .idea/

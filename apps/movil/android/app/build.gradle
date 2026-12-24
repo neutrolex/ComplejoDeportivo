@@ -1,0 +1,73 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+
+// La versión sale de apps/movil/package.json: 1.2.3 -> 10203. Android solo actualiza hacia una mayor.
+def version = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (mayor, menor, parche) = version.tokenize('.')*.toInteger()
+
+// La firma está fuera del proyecto: ni Git ni OneDrive deben tenerla. La crea herramientas/app.mjs.
+def archivoFirma = new File(System.getenv('LOCALAPPDATA') ?: '', 'ComplejoDeportivo/firma-app.properties')
+def firma = new Properties()
+if (archivoFirma.exists()) archivoFirma.withInputStream { firma.load(it) }
+
+android {
+    namespace = "pe.complejodeportivo.cierres"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "pe.complejodeportivo.cierres"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode mayor * 10000 + menor * 100 + parche
+        versionName version
+        resValue 'string', 'app_name', 'Complejo Deportivo'
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    if (!firma.isEmpty()) {
+        signingConfigs {
+            tienda {
+                storeFile new File(archivoFirma.parentFile, 'firma-app.keystore')
+                storePassword firma.clave
+                keyAlias 'complejo'
+                keyPassword firma.clave
+            }
+        }
+    }
+    buildFeatures { resValues = true }
+    buildTypes {
+        // La de pruebas se instala al lado de la verdadera, sin reemplazarla.
+        debug {
+            applicationIdSuffix '.pruebas'
+            resValue 'string', 'app_name', 'Complejo PRUEBAS'
+        }
+        release {
+            if (!firma.isEmpty()) signingConfig signingConfigs.tienda
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

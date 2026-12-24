@@ -57,7 +57,7 @@ export function BarraInferior({ enlaces, actual }: Props) {
   return (
     <nav
       ref={lista} aria-label="Principal"
-      className="vidrio-menu fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex rounded-3xl p-1.5 lg:hidden"
+      className="barra-inferior vidrio-menu fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex rounded-3xl p-1.5 lg:hidden"
     >
       <span data-pildora aria-hidden className={PILDORA} />
       {enlaces.map(({ ruta, nombre, Icono }) => {

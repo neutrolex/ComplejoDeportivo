@@ -20,6 +20,8 @@
     "restaurar": "node apps/servidor-local/src/restaurar.ts",
     "armar-web": "node herramientas/ejecutar.mjs vite build apps/web --logLevel warn",
     "demo": "node herramientas/ejecutar.mjs vite build apps/web --mode demo --logLevel warn && node herramientas/simulador.mjs node herramientas/demo.mjs",
+    "app": "node herramientas/app.mjs",
+    "app:pruebas": "node herramientas/app.mjs --pruebas",
     "abrir": "npm run armar-web && node apps/servidor-local/src/main.ts"
   },
   "devDependencies": {

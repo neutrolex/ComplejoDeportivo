@@ -1,6 +1,6 @@
 import { correoInterno, type FichaUsuario } from '@complejo/dominio'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { clearIndexedDbPersistence, doc, onSnapshot, terminate } from 'firebase/firestore'
 import type { Conexion } from './conexion.ts'
 
 export interface Sesion extends FichaUsuario {
@@ -13,6 +13,13 @@ export async function entrar({ auth }: Conexion, usuario: string, clave: string)
 
 export async function salir({ auth }: Conexion): Promise<void> {
   await signOut(auth)
+}
+
+// Quita del equipo los cierres y deudas descargados. Después hay que volver a cargar la página.
+// Los registros sin enviar no se tocan: esperan a que su autor vuelva a entrar.
+export async function borrarCopiaLocal({ db }: Conexion): Promise<void> {
+  await terminate(db)
+  await clearIndexedDbPersistence(db)
 }
 
 export type EstadoSesion =

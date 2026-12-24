@@ -16,23 +16,25 @@ export function Marco({ enlaces, children }: { enlaces: readonly Enlace[]; child
   const alSalir = () => setSaliendo(true)
 
   return (
-    <div className="min-h-dvh lg:pl-[304px]">
+    <div className="min-h-dvh pt-[env(safe-area-inset-top)] lg:pl-[304px]">
       <div className="ambiente" aria-hidden />
+      {/* En el celular, fondo para la hora y la batería. */}
+      <div aria-hidden className="fixed inset-x-0 top-0 z-20 h-[env(safe-area-inset-top)] bg-fondo/90" />
       <MenuLateral enlaces={enlaces} actual={actual} nombre={sesion.nombre} rol={sesion.rol === 'admin' ? 'Administrador' : 'Usuario'} alSalir={alSalir} />
 
-      <header className="max-lg:vidrio-menu sticky top-3 z-20 mx-3 flex min-h-14 items-center gap-2 rounded-3xl px-3 lg:static lg:mx-auto lg:min-h-0 lg:max-w-[1480px] lg:px-6 lg:pt-5">
+      <header className="max-lg:vidrio-menu sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-20 mx-3 flex min-h-14 items-center gap-2 rounded-3xl px-3 lg:static lg:mx-auto lg:min-h-0 lg:max-w-[1480px] lg:px-6 lg:pt-5">
         <Marca className="size-9 lg:hidden" />
         <EstadoConexion className="flex-1" />
         <div className="flex lg:hidden"><BotonTema /><BotonSalir alSalir={alSalir} /></div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1480px] px-3 pb-28 pt-8 sm:px-6 lg:pb-10 lg:pt-1">
+      <main className="mx-auto w-full max-w-[1480px] px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 sm:px-6 lg:pb-10 lg:pt-1">
         <PorResolver />
         {children}
       </main>
       <BarraInferior enlaces={enlaces} actual={actual} />
 
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 grid justify-items-center gap-2 lg:bottom-6">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 grid justify-items-center gap-2 lg:bottom-6">
         {avisos.map(({ id, texto: mensaje }) => (
           <p key={id} className="vidrio-dialogo flex items-center gap-2.5 rounded-[18px] px-4 py-3">
             <CircleCheck aria-hidden className="size-5 shrink-0 text-bien" />{mensaje}

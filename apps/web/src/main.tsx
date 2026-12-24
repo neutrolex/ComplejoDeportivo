@@ -34,7 +34,7 @@ const raiz = createRoot(document.getElementById('raiz') as HTMLElement)
 raiz.render(
   <StrictMode>
     <ProveedorTema>
-      <Acceso conexion={conectar(demo ? PROYECTO_DEMO : PROYECTO, demo)} soloAdmin><Marco enlaces={ENLACES}><Pantalla /></Marco></Acceso>
+      <Acceso conexion={conectar(demo ? PROYECTO_DEMO : PROYECTO, { usarSimulador: demo })} soloAdmin><Marco enlaces={ENLACES}><Pantalla /></Marco></Acceso>
     </ProveedorTema>
   </StrictMode>,
 )

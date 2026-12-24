@@ -4,6 +4,7 @@ import {
 } from 'firebase/auth'
 import {
   connectFirestoreEmulator, disableNetwork, enableNetwork, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  persistentSingleTabManager,
   type Firestore,
 } from 'firebase/firestore'
 
@@ -12,12 +13,20 @@ export interface Conexion {
   db: Firestore
 }
 
+interface Opciones {
+  usarSimulador?: boolean
+  // En la app nunca hay dos pestañas. Sin esto, al reabrirla esperaría varios segundos por la "otra".
+  unaSolaVentana?: boolean
+}
+
 // La copia local de Firestore permite ver los últimos datos sin internet.
-export function conectar(configuracion: FirebaseOptions, usarSimulador = false): Conexion {
+export function conectar(configuracion: FirebaseOptions, { usarSimulador = false, unaSolaVentana = false }: Opciones = {}): Conexion {
   const app = initializeApp(configuracion)
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
   const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    localCache: persistentLocalCache({
+      tabManager: unaSolaVentana ? persistentSingleTabManager({ forceOwnership: true }) : persistentMultipleTabManager(),
+    }),
   })
   if (usarSimulador) {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
