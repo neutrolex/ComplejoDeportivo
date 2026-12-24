@@ -25,10 +25,20 @@ export function leerMonto(texto: string): Centimos | null {
   return esMontoValido(monto) ? monto : null
 }
 
-export function formatearSoles(monto: Centimos): string {
-  const signo = monto < 0 ? '-' : ''
+// Sin el símbolo: para lugares angostos donde ya se sabe que son soles.
+export function formatearMonto(monto: Centimos): string {
   const absoluto = Math.abs(monto)
   const soles = String(Math.floor(absoluto / 100)).replace(/\B(?=(\d{3})+$)/g, ',')
   const decimales = String(absoluto % 100).padStart(2, '0')
-  return `${signo}S/ ${soles}.${decimales}`
+  return `${monto < 0 ? '-' : ''}${soles}.${decimales}`
+}
+
+export function formatearSoles(monto: Centimos): string {
+  return `${monto < 0 ? '-' : ''}S/ ${formatearMonto(Math.abs(monto))}`
+}
+
+// "S/ 850" o "S/ 12.4 mil": corto, para que quepa encima de una barra.
+export function formatearSolesCorto(monto: Centimos): string {
+  const soles = Math.round(monto / 100)
+  return soles < 1000 ? `S/ ${soles}` : `S/ ${(soles / 1000).toFixed(1).replace('.0', '')} mil`
 }

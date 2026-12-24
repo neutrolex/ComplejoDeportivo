@@ -1,3 +1,4 @@
+export * from './proyecto.ts'
 export * from './conexion.ts'
 export * from './sesion.ts'
 export * from './lectura.ts'

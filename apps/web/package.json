@@ -1,0 +1,10 @@
+{
+  "name": "@complejo/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@complejo/datos": "*", "@complejo/dominio": "*", "@complejo/pantallas": "*", "@complejo/ui": "*",
+    "lucide-react": "^1.96.0", "react": "^19.3.1", "react-dom": "^19.3.1"
+  }
+}

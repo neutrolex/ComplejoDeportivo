@@ -25,6 +25,7 @@
     "apps/*/src",
     "apps/*/pruebas",
     "firebase/pruebas",
-    "*.config.ts"
+    "*.config.ts",
+    "apps/*/*.config.ts"
   ]
 }

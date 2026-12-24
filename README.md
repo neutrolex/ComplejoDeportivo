@@ -6,8 +6,19 @@ cada uno de los 4 campos, y cuánto debe en total cada academia.
 - **Web de administrador:** solo en la laptop. Ahí se crean los usuarios.
 - **App Android:** registra y consulta, con o sin internet.
 
-> **En construcción.** Están listas la lógica del negocio (fase 1) y los datos (fase 2),
-> probadas con un simulador. Todavía no hay web ni app para abrir.
+> **En construcción.** La web está lista y se puede probar con datos inventados. Falta
+> conectarla al proyecto real de Firebase y hacer la app Android.
+
+## Abrir el sistema
+
+| Archivo | Para qué |
+|---|---|
+| `demo.bat` | Probar con datos inventados. Entra con `admin` y `demo1234`. Al cerrar la ventana se borra todo |
+| `iniciar.bat` | Usar el sistema con los datos reales (necesita la clave de Firebase) |
+| `preparar.bat` | Instalar todo en una PC nueva, o después de descargar cambios |
+
+En una PC nueva hace falta instalar antes [Node.js 26](https://nodejs.org). Para `demo.bat`
+y la app también Android Studio.
 
 ## Cómo se guardan los datos
 
@@ -24,6 +35,8 @@ anotaron montos distintos para el mismo campo y día, ninguno se pisa: se elige 
 | `paquetes/datos` | Lectura y envío a Firebase, y la cola de registros pendientes |
 | `apps/servidor-local` | Solo corre en la laptop: usuarios y respaldos |
 | `firebase` | Reglas que deciden quién puede leer y escribir |
+| `apps/web` | La web del administrador, con la pantalla de usuarios |
+| `paquetes/pantallas` | Inicio, Registrar, Academias e Historial: las comparten la web y la app |
 | `paquetes/ui` | Componentes visuales compartidos por la web y la app |
 
 ## Comandos
@@ -51,6 +64,8 @@ Están en `%LOCALAPPDATA%\ComplejoDeportivo\`, fuera de OneDrive y de Git:
 | La hora hasta la que un cierre cuenta como "ayer" | `paquetes/dominio/src/fechas.ts` → `HORA_FIN_DE_JORNADA` |
 | El monto máximo permitido | `paquetes/dominio/src/dinero.ts` → `MONTO_MAXIMO` |
 | Qué pasa si dos personas anotan lo mismo | `paquetes/dominio/src/operacion.ts` → `decidirEnvio` |
+| Los colores | `paquetes/ui/src/estilos.css` |
+| El orden de los campos en el plano | `paquetes/ui/src/componentes/PlanoCampos.tsx` |
 | Quién puede leer o cambiar cada dato | `firebase/firestore.rules` |
 | Cómo se compara un mes con otro | `paquetes/dominio/src/resumen.ts` → `resumirMes` |
 

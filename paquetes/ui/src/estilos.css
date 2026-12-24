@@ -1,0 +1,178 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/archivo/standard.css';
+@source '../../../paquetes/**/*.{ts,tsx}';
+@source '../../../apps/**/*.{ts,tsx}';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Colores del Complejo Deportivo. Cada color significa una sola cosa:
+     acento (naranja de cono)      lo que se puede tocar o está elegido
+     yape (violeta)                dinero que entró por Yape
+     efectivo (verde)              dinero en efectivo
+     atencion (tarjeta amarilla)   lo que se debe o falta resolver
+     peligro (tarjeta roja)        errores y acciones delicadas
+     nota (celeste)                títulos e información
+   Para cambiar el aspecto, basta con editar estos valores. */
+:root {
+  color-scheme: light;
+  --fondo: #dfe9f3;
+  --superficie: #ffffff;
+  --denso: #f7fafd;
+  --tinta: #0c1a2e;
+  --secundario: #2f425c;
+  --suave: #4a5e79;
+  --relieve: #123a6b;          /* tono base de los rellenos muy suaves: bg-relieve/5 */
+  --borde: #c6d4e4;
+  --borde-control: #768ba5;
+  --acento: #c2410c;
+  --acento-alto: #d9531a;
+  --sobre-acento: #ffffff;
+  --bien: #147339;
+  --atencion: #8a5a00;
+  --peligro: #b3142a;
+  --nota: #0b63b5;
+  --yape: #8b3fc7;
+  --efectivo: #13865f;
+
+  --vidrio: rgb(247 251 255 / 0.82);
+  --vidrio-menu: rgb(247 251 255 / 0.78);
+  --vidrio-dialogo: rgb(255 255 255 / 0.99);
+  --filo: rgb(255 255 255 / 0.85);
+  --reflejo: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 40%);
+  --velo-dialogo: rgb(10 28 54 / 0.45);
+  --velo-foto: linear-gradient(180deg, rgb(226 237 247 / 0.72), rgb(226 237 247 / 0.8));
+  --sombra-panel: 0 10px 30px rgb(16 48 90 / 0.12), 0 1px 2px rgb(16 48 90 / 0.08);
+  --sombra-alta: 0 18px 40px rgb(16 48 90 / 0.2), 0 0 0 1px rgb(194 65 12 / 0.35);
+  --sombra-brillo: 0 6px 16px rgb(194 65 12 / 0.24);
+}
+:root.dark {
+  color-scheme: dark;
+  --fondo: #071222;
+  --superficie: #10213a;
+  --denso: #0c1a2f;
+  --tinta: #f2f7ff;
+  --secundario: #cbd8ea;
+  --suave: #a3b6d0;
+  --relieve: #bcd6ff;
+  --borde: rgb(188 214 255 / 0.17);
+  --borde-control: rgb(188 214 255 / 0.38);
+  --acento: #ff8a4c;
+  --acento-alto: #ffa26e;
+  --sobre-acento: #1f0f05;
+  --bien: #7ee2b0;
+  --atencion: #ffd34d;
+  --peligro: #ff9a9a;
+  --nota: #7cc4ff;
+  --yape: #a366e0;
+  --efectivo: #2aa87c;
+
+  --vidrio: rgb(18 38 68 / 0.74);
+  --vidrio-menu: rgb(15 32 58 / 0.72);
+  --vidrio-dialogo: rgb(15 31 55 / 0.98);
+  --filo: rgb(160 200 255 / 0.2);
+  --reflejo: linear-gradient(180deg, rgb(160 200 255 / 0.09), rgb(160 200 255 / 0) 45%);
+  --velo-dialogo: rgb(2 8 18 / 0.72);
+  --velo-foto: linear-gradient(180deg, rgb(7 18 34 / 0.42), rgb(7 18 34 / 0.66) 45%, rgb(7 18 34 / 0.76));
+  --sombra-panel: 0 20px 50px rgb(1 6 16 / 0.45);
+  --sombra-alta: 0 28px 60px rgb(1 6 16 / 0.55), 0 0 0 1px rgb(255 138 76 / 0.4);
+  --sombra-brillo: 0 8px 24px rgb(255 138 76 / 0.26);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-titulo: 'Archivo Variable', 'Inter Variable', sans-serif;
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-denso: var(--denso);
+  --color-tinta: var(--tinta);
+  --color-secundario: var(--secundario);
+  --color-suave: var(--suave);
+  --color-relieve: var(--relieve);
+  --color-borde: var(--borde);
+  --color-control: var(--borde-control);
+  --color-filo: var(--filo);
+  --color-acento: var(--acento);
+  --color-acento-alto: var(--acento-alto);
+  --color-sobre-acento: var(--sobre-acento);
+  --color-bien: var(--bien);
+  --color-atencion: var(--atencion);
+  --color-peligro: var(--peligro);
+  --color-nota: var(--nota);
+  --color-yape: var(--yape);
+  --color-efectivo: var(--efectivo);
+  --shadow-panel: var(--sombra-panel);
+  --shadow-alta: var(--sombra-alta);
+  --shadow-brillo: var(--sombra-brillo);
+  --radius-control: 14px;
+}
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background: var(--fondo);
+    color: var(--tinta);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2 { text-wrap: balance; }
+  button:not(:disabled) { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+}
+
+/* El complejo visto desde arriba, de noche o de día según el tema, con un velo que asegura la lectura. En pantallas chicas la imagen ya va
+   desenfocada, y así las tarjetas no tienen que desenfocar al deslizar (más fluido en celulares). */
+.ambiente {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ambiente::before, .ambiente::after { content: ''; position: absolute; inset: 0; }
+.ambiente::before {
+  inset: -32px;
+  background: url('./imagenes/complejo-dia.webp') 60% 50% / cover;
+  filter: blur(10px);
+}
+.dark .ambiente::before { background-image: url('./imagenes/complejo-noche.webp'); }
+.ambiente::after { background: var(--velo-foto); }
+.ambiente-entrada::after { opacity: 0.45; } /* al entrar no hay texto sobre la imagen: se luce más */
+@media (min-width: 1024px) {
+  .ambiente::before { inset: 0; filter: none; }
+}
+@media (forced-colors: active) { .ambiente { display: none; } }
+
+/* Vidrio: "vidrio" para tarjetas, "vidrio-menu" para el menú y las barras. */
+@utility vidrio {
+  border: 1px solid var(--filo);
+  background: var(--reflejo), var(--vidrio);
+  box-shadow: var(--sombra-panel);
+  @media (min-width: 1024px) { backdrop-filter: blur(28px); }
+}
+@utility vidrio-menu {
+  border: 1px solid var(--filo);
+  background: var(--reflejo), var(--vidrio-menu);
+  box-shadow: var(--sombra-panel);
+  backdrop-filter: blur(28px);
+}
+@utility vidrio-dialogo {
+  border: 1px solid var(--borde);
+  background: var(--vidrio-dialogo);
+  box-shadow: var(--sombra-alta);
+}
+@utility realce {
+  background: linear-gradient(180deg, var(--acento-alto), var(--acento));
+  color: var(--sobre-acento);
+}
+
+/* Títulos anchos, como en el marcador de una cancha. */
+@utility titular {
+  font-family: var(--font-titulo);
+  font-stretch: 118%;
+  font-weight: 800;
+}
+
+/* Números alineados en columna. */
+@utility cifra {
+  font-variant-numeric: tabular-nums;
+}

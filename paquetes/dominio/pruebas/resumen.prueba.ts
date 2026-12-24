@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import {
-  deudaTotal, errorDeCierre, resumirDia, resumirMes, resumirSemana, type Campo, type Cierre,
+  deudaTotal, errorDeCierre, resumirDia, resumirSemana, ultimoDiaConCierre, type Campo, type Cierre,
 } from '../src/index.ts'
 
 function cierre(fecha: string, campo: Campo, yape: number, efectivo: number): Cierre {
@@ -16,35 +16,21 @@ it('separa yape y efectivo, y distingue "sin registrar" de cero', () => {
   expect(dia.campos.map(({ cierre: c }) => c?.yape ?? null)).toEqual([10010, 0, null, null])
 })
 
-it('la semana trae siempre 7 días en orden, aunque falten cierres', () => {
-  const semana = resumirSemana([cierre('2027-01-02', 1, 100, 50), cierre('2026-12-26', 1, 999, 0)], '2027-01-02')
+it('la semana va de lunes a domingo, aunque falten cierres o cambie el año', () => {
+  const cierres = [cierre('2027-01-02', 1, 100, 50), cierre('2026-12-27', 1, 999, 0), cierre('2027-01-04', 1, 999, 0)]
+  const semana = resumirSemana(cierres, '2027-01-02')
   expect(semana).toHaveLength(7)
-  expect(semana[0]?.fecha).toBe('2026-12-27')
-  expect(semana[6]).toEqual({ fecha: '2027-01-02', totales: { yape: 100, efectivo: 50, total: 150 } })
-  expect(semana.slice(0, 6).every(({ totales }) => totales.total === 0)).toBe(true)
+  expect(semana[0]?.fecha).toBe('2026-12-28')
+  expect(semana[6]?.fecha).toBe('2027-01-03')
+  expect(semana[5]).toEqual({ fecha: '2027-01-02', totales: { yape: 100, efectivo: 50, total: 150 } })
+  expect(semana.filter(({ totales }) => totales.total > 0)).toHaveLength(1)
+  expect(resumirSemana([], '2026-12-28')).toEqual(resumirSemana([], '2027-01-03')) // lunes y domingo, misma semana
 })
 
-describe('resumirMes', () => {
-  it('compara los mismos días y cruza el año', () => {
-    const mes = resumirMes(
-      [cierre('2027-01-10', 1, 500, 0), cierre('2026-12-10', 1, 300, 0), cierre('2026-12-11', 1, 200, 0)],
-      '2027-01-10',
-    )
-    expect(mes.actual.total).toBe(500)
-    expect(mes.anteriorMismosDias.total).toBe(300)
-    expect(mes.anteriorCompleto.total).toBe(500)
-  })
-
-  it('30 de marzo: no se sale de febrero', () => {
-    const mes = resumirMes([cierre('2027-02-28', 1, 100, 0), cierre('2027-03-01', 1, 70, 0)], '2027-03-30')
-    expect(mes.anteriorMismosDias.total).toBe(100)
-    expect(mes.actual.total).toBe(70)
-  })
-
-  it('28 de febrero: el mes terminó, se compara con enero completo', () => {
-    const mes = resumirMes([cierre('2027-01-31', 1, 100, 0)], '2027-02-28')
-    expect(mes.anteriorMismosDias.total).toBe(100)
-  })
+it('antes del cierre de hoy el último día es ayer, sin salirse del mes', () => {
+  expect(ultimoDiaConCierre([cierre('2026-12-22', 1, 1, 0)], '2026-12-23')).toBe('2026-12-22')
+  expect(ultimoDiaConCierre([cierre('2026-12-23', 1, 1, 0)], '2026-12-23')).toBe('2026-12-23')
+  expect(ultimoDiaConCierre([], '2027-01-01')).toBe('2027-01-01')
 })
 
 it('valida un cierre antes de guardarlo', () => {

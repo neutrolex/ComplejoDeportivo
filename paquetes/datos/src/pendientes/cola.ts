@@ -1,4 +1,5 @@
 import { documentoDe, type Campo, type Centimos, type Fecha, type Montos, type Operacion } from '@complejo/dominio'
+import { liveQuery } from 'dexie'
 import type { AlmacenPendientes, Pendiente } from './almacen.ts'
 import type { ResultadoEnvio } from './enviar.ts'
 
@@ -23,6 +24,12 @@ export class ColaPendientes {
     return this.almacen.pendientes.where('autorUid').equals(this.autor.uid).sortBy('creadoEn')
   }
 
+  // Avisa cada vez que cambia la lista de pendientes.
+  observar(avisar: (pendientes: Pendiente[]) => void): () => void {
+    const suscripcion = liveQuery(() => this.listar()).subscribe(avisar)
+    return () => suscripcion.unsubscribe()
+  }
+
   registrarCierre(fecha: Fecha, campo: Campo, valor: Montos, versionBase: number): Promise<void> {
     return this.agregar({ ...this.nueva(versionBase), tipo: 'cierre', fecha, campo, valor })
   }
@@ -39,6 +46,11 @@ export class ColaPendientes {
       pendiente.estado = 'en-espera'
       delete pendiente.actual
     })
+  }
+
+  async reintentar(clave: string): Promise<void> {
+    await this.almacen.pendientes.where('clave').equals(clave)
+      .and((pendiente) => pendiente.estado === 'rechazado').modify({ estado: 'en-espera' })
   }
 
   // Tras un choque o un rechazo: quedarse con lo que hay en la base.
@@ -92,7 +104,8 @@ export class ColaPendientes {
   private async enviarUno({ clave, operacion }: Pendiente): Promise<boolean> {
     let resultado: ResultadoEnvio
     try {
-      resultado = await this.enviar(operacion)
+      // Con el nombre actual: pudo cambiar mientras el registro esperaba.
+      resultado = await this.enviar({ ...operacion, autorNombre: this.autor.nombre })
     } catch (error) {
       const codigo = (error as { code?: string }).code
       if (codigo !== 'permission-denied' && codigo !== 'invalid-argument') return false

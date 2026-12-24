@@ -15,20 +15,24 @@ export async function salir({ auth }: Conexion): Promise<void> {
   await signOut(auth)
 }
 
-// Avisa con la sesión, o con null si nadie ha entrado o si la ficha fue desactivada.
+export type EstadoSesion =
+  | { tipo: 'sin-entrar' }
+  | { tipo: 'desactivada' }
+  | { tipo: 'activa'; sesion: Sesion }
+
 export function observarSesion(
-  { auth, db }: Conexion, avisar: (sesion: Sesion | null) => void, alFallar: (error: Error) => void,
+  { auth, db }: Conexion, avisar: (estado: EstadoSesion) => void, alFallar: (error: Error) => void,
 ): () => void {
   let dejarFicha = () => {}
   const dejarAuth = onAuthStateChanged(auth, (cuenta) => {
     dejarFicha()
     dejarFicha = () => {}
-    if (!cuenta) return avisar(null)
+    if (!cuenta) return avisar({ tipo: 'sin-entrar' })
     dejarFicha = onSnapshot(doc(db, 'usuarios', cuenta.uid), (documento) => {
       // Sin internet y sin copia local todavía no se sabe nada: no se cierra la sesión.
       if (!documento.exists() && documento.metadata.fromCache) return
       const ficha = documento.data() as FichaUsuario | undefined
-      avisar(ficha?.activo ? { uid: cuenta.uid, ...ficha } : null)
+      avisar(ficha?.activo ? { tipo: 'activa', sesion: { uid: cuenta.uid, ...ficha } } : { tipo: 'desactivada' })
     }, alFallar)
   }, alFallar)
   return () => {

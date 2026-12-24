@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { esFechaValida, formatearFechaLarga, jornadaDe, sumarDias, ultimoDiaDelMes } from '../src/index.ts'
+import { esFechaValida, formatearFechaCorta, formatearFechaLarga, formatearMomento, jornadaDe, sumarDias, ultimoDiaDelMes } from '../src/index.ts'
 
 describe('jornadaDe (hora de Lima, UTC-5)', () => {
   it.each([
@@ -34,4 +34,8 @@ it('valida fechas reales', () => {
 
 it('escribe la fecha en español', () => {
   expect(formatearFechaLarga('2026-12-23')).toBe('miércoles 23 de diciembre')
+  expect(formatearFechaCorta('2026-12-23')).toBe('mié 23')
+  const momento = new Date('2026-12-24T03:40:00Z')
+  expect(formatearMomento(momento, new Date('2026-12-24T04:00:00Z'))).toMatch(/^hoy, 10:40/)
+  expect(formatearMomento(momento, new Date('2026-12-25T04:00:00Z'))).toMatch(/^23 dic/)
 })

@@ -16,6 +16,7 @@ export interface LineaHistorial {
   version: number
   anterior: Record<string, unknown> | null
   nuevo: Record<string, unknown>
+  autorUid: string
   autorNombre: string
   actualizadoEn: Date | null
 }
@@ -59,6 +60,7 @@ export function observarHistorial(
     version: datos.version,
     anterior: datos.anterior,
     nuevo: datos.nuevo,
+    autorUid: datos.autorUid,
     autorNombre: datos.autorNombre,
     actualizadoEn: (datos.actualizadoEn as Timestamp | null)?.toDate() ?? null,
   }), avisar, alFallar)

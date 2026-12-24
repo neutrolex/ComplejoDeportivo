@@ -1,5 +1,5 @@
 import { CAMPOS, sumarMontos, type Campo, type Cierre, type Totales } from './cierre.ts'
-import { primerDiaDelMes, sumarDias, ultimoDiaDelMes, type Fecha } from './fechas.ts'
+import { lunesDeLaSemana, primerDiaDelMes, sumarDias, type Fecha } from './fechas.ts'
 
 export interface ResumenDelDia {
   fecha: Fecha
@@ -7,13 +7,7 @@ export interface ResumenDelDia {
   totales: Totales
 }
 
-export interface ResumenDelMes {
-  actual: Totales
-  anteriorMismosDias: Totales // para comparar de forma justa
-  anteriorCompleto: Totales
-}
-
-function totalesEntre(cierres: readonly Cierre[], desde: Fecha, hasta: Fecha): Totales {
+export function totalesEntre(cierres: readonly Cierre[], desde: Fecha, hasta: Fecha): Totales {
   return sumarMontos(cierres.filter(({ fecha }) => fecha >= desde && fecha <= hasta))
 }
 
@@ -29,30 +23,19 @@ export function resumirDia(cierres: readonly Cierre[], fecha: Fecha): ResumenDel
   }
 }
 
-// Los 7 días que terminan en `hasta`, del más antiguo al más reciente.
+// De lunes a domingo, la semana en la que cae `fecha`.
 export function resumirSemana(
-  cierres: readonly Cierre[], hasta: Fecha,
+  cierres: readonly Cierre[], fecha: Fecha,
 ): { fecha: Fecha; totales: Totales }[] {
-  return [6, 5, 4, 3, 2, 1, 0].map((atras) => {
-    const fecha = sumarDias(hasta, -atras)
-    return { fecha, totales: totalesEntre(cierres, fecha, fecha) }
+  const lunes = lunesDeLaSemana(fecha)
+  return [0, 1, 2, 3, 4, 5, 6].map((dias) => {
+    const dia = sumarDias(lunes, dias)
+    return { fecha: dia, totales: totalesEntre(cierres, dia, dia) }
   })
 }
 
-export function resumirMes(cierres: readonly Cierre[], hoy: Fecha): ResumenDelMes {
-  const inicio = primerDiaDelMes(hoy)
-  const finAnterior = sumarDias(inicio, -1)
-  const inicioAnterior = primerDiaDelMes(finAnterior)
-
-  // El 31 de marzo se compara con todo febrero. Si el mes actual ya terminó
-  // (28 de febrero), se compara con el mes anterior completo.
-  const mismoDia = sumarDias(inicioAnterior, Number(hoy.slice(8)) - 1)
-  const mesTerminado = hoy === ultimoDiaDelMes(hoy)
-  const corte = mesTerminado || mismoDia > finAnterior ? finAnterior : mismoDia
-
-  return {
-    actual: totalesEntre(cierres, inicio, hoy),
-    anteriorMismosDias: totalesEntre(cierres, inicioAnterior, corte),
-    anteriorCompleto: totalesEntre(cierres, inicioAnterior, finAnterior),
-  }
+// Último día que ya tiene cierres: hoy si alguien ya registró, o ayer. El 1 no se retrocede de mes.
+export function ultimoDiaConCierre(cierres: readonly Cierre[], hoy: Fecha): Fecha {
+  const cerroHoy = cierres.some(({ fecha }) => fecha === hoy)
+  return cerroHoy || hoy === primerDiaDelMes(hoy) ? hoy : sumarDias(hoy, -1)
 }

@@ -1,30 +1,51 @@
 import * as Radix from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import type { ComponentProps } from 'react'
-import { cn } from '../cn.ts'
+import { useRef, type ReactNode } from 'react'
+import { duracion, gsap, useGSAP } from '../animacion.ts'
 
-export const Dialogo = Radix.Root
-export const TituloDialogo = Radix.Title
-export const DescripcionDialogo = Radix.Description
+interface Props {
+  abierto: boolean
+  titulo: string
+  detalle?: string
+  alCerrar: () => void
+  children: ReactNode
+}
 
-export function ContenidoDialogo({ className, children, ...resto }: ComponentProps<typeof Radix.Content>) {
+export function Dialogo({ abierto, titulo, detalle, alCerrar, children }: Props) {
   return (
-    <Radix.Portal>
-      <Radix.Overlay className="fixed inset-0 z-50 bg-black/50" />
-      <Radix.Content
-        className={cn(
-          'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border p-6 shadow-lg',
-          'border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100',
-          className,
-        )}
-        {...resto}
-      >
-        {children}
-        <Radix.Close className="absolute right-2 top-2 grid size-10 place-items-center rounded-md text-slate-500 dark:text-slate-400">
-          <X className="size-4" />
-          <span className="sr-only">Cerrar</span>
-        </Radix.Close>
-      </Radix.Content>
-    </Radix.Portal>
+    <Radix.Root open={abierto} onOpenChange={(sigue) => !sigue && alCerrar()}>
+      <Radix.Portal>
+        <Radix.Overlay className="fixed inset-0 z-40 bg-(--velo-dialogo) backdrop-blur-xs" />
+        <Radix.Content
+          {...(!detalle && { 'aria-describedby': undefined })}
+          className="fixed inset-x-0 bottom-0 z-50 sm:inset-0 sm:m-auto sm:h-fit sm:max-w-lg"
+        >
+          <Panel>
+            <Radix.Title className="pr-10 text-xl font-bold">{titulo}</Radix.Title>
+            {detalle && <Radix.Description className="mt-1.5 text-secundario">{detalle}</Radix.Description>}
+            <div className="mt-5">{children}</div>
+            <Radix.Close className="absolute right-4 top-4 grid size-10 place-items-center rounded-xl border border-borde bg-relieve/5 text-tinta hover:bg-relieve/10">
+              <X className="size-5" />
+              <span className="sr-only">Cerrar</span>
+            </Radix.Close>
+          </Panel>
+        </Radix.Content>
+      </Radix.Portal>
+    </Radix.Root>
+  )
+}
+
+function Panel({ children }: { children: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null)
+  useGSAP(() => {
+    gsap.from(panel.current, { y: 28, autoAlpha: 0, duration: duracion(0.22), ease: 'power2.out' })
+  })
+  return (
+    <div
+      ref={panel}
+      className="relative max-h-[90dvh] vidrio-dialogo overflow-y-auto rounded-t-[28px] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-tinta sm:rounded-[28px]"
+    >
+      {children}
+    </div>
   )
 }

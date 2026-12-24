@@ -3,7 +3,7 @@ import {
   browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, type Auth,
 } from 'firebase/auth'
 import {
-  connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  connectFirestoreEmulator, disableNetwork, enableNetwork, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore'
 
@@ -24,4 +24,22 @@ export function conectar(configuracion: FirebaseOptions, usarSimulador = false):
     connectFirestoreEmulator(db, '127.0.0.1', 8080)
   }
   return { auth, db }
+}
+
+// Obliga a Firestore a reconectarse y traer lo último.
+export async function refrescar({ db }: Conexion): Promise<void> {
+  await disableNetwork(db)
+  await enableNetwork(db)
+}
+
+export function mensajeDeError(error: unknown): string {
+  const codigo = (error as { code?: string } | null)?.code ?? ''
+  if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(codigo)) {
+    return 'El usuario o la contraseña no coinciden.'
+  }
+  if (codigo === 'auth/user-disabled') return 'Esta cuenta está desactivada. Habla con el administrador.'
+  if (codigo === 'auth/too-many-requests') return 'Demasiados intentos. Espera unos minutos y vuelve a probar.'
+  if (codigo === 'auth/network-request-failed' || codigo === 'unavailable') return 'No hay conexión a internet.'
+  if (codigo === 'permission-denied') return 'No tienes permiso para hacer esto.'
+  return error instanceof Error && !codigo ? error.message : 'Algo falló. Vuelve a intentarlo.'
 }

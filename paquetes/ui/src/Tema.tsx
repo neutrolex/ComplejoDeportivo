@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 
 export type Tema = 'claro' | 'oscuro'
 
@@ -17,7 +17,7 @@ function temaInicial(): Tema {
 export function ProveedorTema({ children }: { children: ReactNode }) {
   const [tema, setTema] = useState<Tema>(temaInicial)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', tema === 'oscuro')
     try {
       localStorage.setItem('tema', tema)
