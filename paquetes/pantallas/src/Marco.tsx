@@ -1,6 +1,6 @@
 import type { Pendiente } from '@complejo/datos'
 import { salir } from '@complejo/datos'
-import { formatearFechaLarga, formatearSoles, type EstadoActual } from '@complejo/dominio'
+import { formatearFechaLarga, formatearSoles, type EstadoActual, type Operacion } from '@complejo/dominio'
 import { Boton, Confirmacion, Dialogo, Marca } from '@complejo/ui'
 import { CircleCheck, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -53,7 +53,8 @@ export function Marco({ enlaces, children }: { enlaces: readonly Enlace[]; child
   )
 }
 
-function texto(valor: EstadoActual['valor']): string {
+function texto(valor: EstadoActual['valor'] | Operacion['valor']): string {
+  if ('suma' in valor) return `Deuda nueva de ${formatearSoles(valor.suma)}`
   if ('deuda' in valor) return formatearSoles(valor.deuda)
   const montos = `Yape ${formatearSoles(valor.yape)}, efectivo ${formatearSoles(valor.efectivo)}`
   return 'observacion' in valor ? `${valor.observacion}: ${montos}` : montos

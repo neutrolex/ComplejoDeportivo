@@ -3,7 +3,7 @@ import {
   observarHistorial, observarOtros, refrescar, type Conexion, type LineaHistorial, type Pendiente, type Sesion,
 } from '@complejo/datos'
 import {
-  aplicarCierresPendientes, aplicarDeudasPendientes, aplicarOtrosPendientes, claveCierre, documentoDe, formatearSoles, jornadaDe,
+  aplicarCierresPendientes, aplicarOtrosYDeudasPendientes, claveCierre, documentoDe, formatearSoles, jornadaDe,
   mesesAtras,
   type Academia, type Campo, type Centimos, type Cierre, type Fecha, type Ingreso, type Montos, type OtroIngreso,
 } from '@complejo/dominio'
@@ -33,6 +33,7 @@ interface Sistema {
   guardarCierres: (nuevos: CierreNuevo[]) => Promise<void>
   guardarOtro: (otro: OtroIngreso) => Promise<void>
   guardarDeuda: (academia: Academia, deuda: Centimos) => Promise<void>
+  agregarDeuda: (academiaId: string, suma: Centimos) => Promise<void>
   resolver: (clave: string, opcion: 'mio' | 'descartar' | 'reintentar') => Promise<void>
   actualizar: () => Promise<void>
   cargarDesde: (fecha: Fecha) => void
@@ -152,11 +153,14 @@ export function ProveedorSistema({ conexion, sesion, children }: {
   }, [cola])
 
   const enEspera = useMemo(
-    () => pendientes.filter(({ estado }) => estado === 'en-espera').map(({ operacion }) => operacion), [pendientes],
+    // Lo que ya aparece en el historial llegó a la base: sumarlo otra vez lo mostraría doble.
+    () => pendientes.filter(({ estado }) => estado === 'en-espera').map(({ operacion }) => operacion)
+      .filter(({ id }) => !historial.some((linea) => linea.id === id)),
+    [pendientes, historial],
   )
   const cierres = useMemo(() => aplicarCierresPendientes(cierresBase, enEspera), [cierresBase, enEspera])
-  const ingresos = useMemo((): Ingreso[] => [...cierres, ...aplicarOtrosPendientes(otrosBase, enEspera)], [cierres, otrosBase, enEspera])
-  const academias = useMemo(() => aplicarDeudasPendientes(academiasBase, enEspera), [academiasBase, enEspera])
+  const { otros, academias } = useMemo(() => aplicarOtrosYDeudasPendientes(otrosBase, academiasBase, enEspera), [otrosBase, academiasBase, enEspera])
+  const ingresos = useMemo((): Ingreso[] => [...cierres, ...otros], [cierres, otros])
 
   const sistema: Sistema = {
     conexion, sesion, hoy, cubiertoDesde, cargarDesde, actualizado, cargando, cierres, ingresos, academias, historial, pendientes, avisos, borradores, avisar,
@@ -172,12 +176,16 @@ export function ProveedorSistema({ conexion, sesion, children }: {
       }
       void cola.procesar()
     },
-    guardarOtro: async ({ id, fecha, observacion, yape, efectivo, version }) => {
-      await cola.registrarOtro(id, fecha, { observacion, yape, efectivo }, version)
+    guardarOtro: async ({ id, fecha, observacion, academiaId, yape, efectivo, version }) => {
+      await cola.registrarOtro(id, fecha, { observacion, academiaId, yape, efectivo }, version)
       void cola.procesar()
     },
     guardarDeuda: async (academia, deuda) => {
       await cola.registrarDeuda(academia.id, deuda, academia.version)
+      void cola.procesar()
+    },
+    agregarDeuda: async (academiaId, suma) => {
+      await cola.registrarCargo(academiaId, suma)
       void cola.procesar()
     },
     resolver: async (clave, opcion) => {
@@ -208,7 +216,8 @@ export function describirCambio(linea: LineaHistorial, nombres: ReadonlyMap<stri
   }
   const nombre = nombres.get(linea.documento) ?? String(linea.nuevo.nombre)
   if (!linea.anterior) return `agregó la academia ${nombre}`
-  if (linea.anterior.deuda !== linea.nuevo.deuda) return `cambió la deuda de ${nombre} a ${formatearSoles(Number(linea.nuevo.deuda))}`
+  const [antes, ahora] = [Number(linea.anterior.deuda), Number(linea.nuevo.deuda)]
+  if (antes !== ahora) return `${ahora > antes ? 'aumentó' : 'bajó'} la deuda de ${nombre} a ${formatearSoles(ahora)}`
   if (linea.anterior.activa !== linea.nuevo.activa) return `${linea.nuevo.activa ? 'reactivó' : 'desactivó'} ${nombre}`
   return `renombró ${String(linea.anterior.nombre)} como ${String(linea.nuevo.nombre)}`
 }

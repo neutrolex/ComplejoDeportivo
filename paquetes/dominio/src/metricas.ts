@@ -26,6 +26,26 @@ function sinHoyIncompleto(ingresos: readonly Ingreso[], hoy: Fecha): Ingreso[] {
   return ingresos.filter(({ fecha }) => fecha < hoy || (fecha === hoy && cerradosHoy === CAMPOS.length))
 }
 
+export interface ComparacionDelDia {
+  semanaPasada: Centimos | null // el mismo día de la semana pasada. null = no hay datos
+  promedio: Centimos | null // de los mismos días de las 4 semanas anteriores
+  mejorCampo: { campo: Campo; total: Centimos } | null
+}
+
+// Un miércoles se compara con otros miércoles: un fin de semana siempre deja más.
+export function compararDia(ingresos: readonly Ingreso[], fecha: Fecha): ComparacionDelDia {
+  const porDia = totalPorDia(ingresos)
+  const anteriores = [7, 14, 21, 28].flatMap((dias) => porDia.get(sumarDias(fecha, -dias)) ?? [])
+  const campos = ingresos.filter(esCierre).filter((cierre) => cierre.fecha === fecha)
+    .map(({ campo, yape, efectivo }) => ({ campo, total: yape + efectivo }))
+    .sort((a, b) => b.total - a.total || a.campo - b.campo)
+  return {
+    semanaPasada: porDia.get(sumarDias(fecha, -7)) ?? null,
+    promedio: anteriores.length > 0 ? promediar(anteriores.reduce((a, b) => a + b, 0), anteriores.length) : null,
+    mejorCampo: campos[0] && campos[0].total > 0 ? campos[0] : null,
+  }
+}
+
 export interface ComparacionDeMeses {
   anterior: Totales // el mes anterior completo
   actual: Totales // lo que va de este mes

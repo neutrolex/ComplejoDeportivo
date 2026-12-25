@@ -43,6 +43,11 @@ export class ColaPendientes {
     return this.agregar({ ...this.nueva(versionBase), tipo: 'academia', academiaId, valor: { deuda } })
   }
 
+  // Suma una deuda nueva a lo que la academia ya debía.
+  registrarCargo(academiaId: string, suma: Centimos): Promise<void> {
+    return this.agregar({ ...this.nueva(0), tipo: 'cargo', academiaId, valor: { suma } })
+  }
+
   // Tras un choque: mantener mi monto, aceptando que reemplaza al de la otra persona.
   async conservarMio(clave: string): Promise<void> {
     await this.almacen.pendientes.where('clave').equals(clave).modify((pendiente) => {
@@ -90,17 +95,21 @@ export class ColaPendientes {
         operacion.reemplaza = [...previo.operacion.reemplaza, previo.operacion.id]
         operacion.versionBase = previo.operacion.versionBase
       }
-      await this.almacen.pendientes.put({
-        clave, autorUid: this.autor.uid, creadoEn: previo?.creadoEn ?? Date.now(), operacion, estado: 'en-espera',
-      })
+      // Una deuda corregida pasa al final: quien la escribió ya veía los pagos y deudas en espera.
+      const ultimo = Math.max(0, ...(await this.listar()).map((pendiente) => pendiente.creadoEn))
+      const alFinal = Math.max(Date.now(), ultimo + 1) // nunca dos iguales: el orden importa
+      const creadoEn = operacion.tipo === 'academia' ? alFinal : previo?.creadoEn ?? alFinal
+      await this.almacen.pendientes.put({ clave, autorUid: this.autor.uid, creadoEn, operacion, estado: 'en-espera' })
     })
   }
 
   private async enviarTodo(): Promise<void> {
     do {
       this.repetir = false
-      for (const pendiente of await this.listar()) {
-        if (pendiente.estado === 'en-espera' && !(await this.enviarUno(pendiente))) return
+      for (const { clave } of await this.listar()) {
+        // Se vuelve a leer: el envío anterior pudo ponerlo al día.
+        const pendiente = await this.almacen.pendientes.get(clave)
+        if (pendiente?.estado === 'en-espera' && !(await this.enviarUno(pendiente))) return
       }
     } while (this.repetir)
   }
@@ -120,6 +129,7 @@ export class ColaPendientes {
 
     await this.almacen.transaction('rw', this.almacen.pendientes, async () => {
       const guardado = await this.almacen.pendientes.get(clave)
+      if (resultado.tipo === 'enviado' && resultado.academia) await this.ponerAlDia(resultado.academia)
       if (!guardado) return
       const esElMismo = guardado.operacion.id === operacion.id
       if (resultado.tipo === 'enviado') {
@@ -135,6 +145,14 @@ export class ColaPendientes {
       }
     })
     return true
+  }
+
+  // Un pago o una deuda nueva propios subieron la versión de la academia: la corrección
+  // de deuda que espera detrás ya los tenía en cuenta, y no debe chocar con ellos.
+  private async ponerAlDia({ id, version }: { id: string; version: number }): Promise<void> {
+    await this.almacen.pendientes.where('clave').equals(`${this.autor.uid}/academia/${id}`).modify(({ operacion }) => {
+      if (operacion.versionBase === version - 1) operacion.versionBase = version
+    })
   }
 
   private async siSigueIgual(clave: string, id: string, cambiar: (pendiente: Pendiente) => void): Promise<void> {

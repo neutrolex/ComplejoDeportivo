@@ -83,10 +83,29 @@ service cloud.firestore {
     // Ingresos que no vienen de un campo. Quitar uno es dejarlo en cero: nada se borra.
     match /otros/{id} {
       function valor(datos) {
-        return {'fecha': datos.fecha, 'observacion': datos.observacion, 'yape': datos.yape, 'efectivo': datos.efectivo};
+        return 'academiaId' in datos
+          ? {'fecha': datos.fecha, 'observacion': datos.observacion, 'yape': datos.yape, 'efectivo': datos.efectivo,
+             'academiaId': datos.academiaId, 'descontado': datos.descontado}
+          : {'fecha': datos.fecha, 'observacion': datos.observacion, 'yape': datos.yape, 'efectivo': datos.efectivo};
+      }
+      // Pago de una academia: lo descontado tiene que bajar de su deuda en la misma operación.
+      // Una vez elegida la academia no se cambia: se quita el ingreso y se agrega otro.
+      function pagoValido(datos) {
+        let antes = resource != null && 'academiaId' in resource.data;
+        let descontadoAntes = antes ? resource.data.descontado : 0;
+        let academia = /databases/$(base)/documents/academias/$(datos.academiaId);
+        return datos.academiaId is string
+          && (!antes || datos.academiaId == resource.data.academiaId)
+          && montoValido(datos.descontado) && datos.descontado <= datos.yape + datos.efectivo
+          && getAfter(academia).data.deuda == get(academia).data.deuda + descontadoAntes - datos.descontado;
+      }
+      function academiaCuadra(datos) {
+        return 'academiaId' in datos || 'descontado' in datos
+          ? pagoValido(datos)
+          : resource == null || !('academiaId' in resource.data);
       }
       function otroValido(datos) {
-        return datos.keys().hasOnly(['fecha', 'observacion', 'yape', 'efectivo', 'version',
+        return datos.keys().hasOnly(['fecha', 'observacion', 'yape', 'efectivo', 'academiaId', 'descontado', 'version',
             'operacionId', 'autorUid', 'autorNombre', 'actualizadoEn'])
           && datos.observacion is string && datos.observacion.size() >= 1 && datos.observacion.size() <= 120
           && fechaReal(datos.fecha)
@@ -96,6 +115,7 @@ service cloud.firestore {
       allow read: if activo();
       allow create, update: if activo()
         && otroValido(request.resource.data)
+        && academiaCuadra(request.resource.data)
         && firmado(request.resource.data)
         && versionSiguiente()
         && conHistorial('otro', id,

@@ -1,7 +1,8 @@
 import { deudaTotal, formatearFechaLarga, formatearSoles, resumirDia, sumarDias, sumarMontos, type Fecha } from '@complejo/dominio'
 import { Anillo, Boton, Cifra, Indicador, Leyenda, Opciones, PlanoCampos, Rotulo, Tarjeta } from '@complejo/ui'
-import { Banknote, ChartNoAxesCombined, ChartPie, ClipboardList, GraduationCap, LandPlot, Smartphone, Wallet } from 'lucide-react'
+import { Banknote, ChartNoAxesCombined, ChartPie, ClipboardList, GraduationCap, LandPlot, NotebookPen, Plus, Smartphone, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ComparacionDia } from './ComparacionDia.tsx'
 import { DetalleDia } from './DetalleDia.tsx'
 import { ListaOtros } from './OtrosIngresos.tsx'
 import { Pagina } from './Pagina.tsx'
@@ -11,6 +12,8 @@ import { TarjetaMes } from './TarjetaMes.tsx'
 import { TarjetaSemana } from './TarjetaSemana.tsx'
 
 const DIAS = [{ valor: 'ayer', texto: 'Ayer' }, { valor: 'hoy', texto: 'Hoy' }] as const
+
+const OTROS_A_LA_VISTA = 3
 
 export function Inicio() {
   const { ingresos, academias, hoy, pendientes, cargando } = useSistema()
@@ -47,17 +50,35 @@ export function Inicio() {
         />
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
-        <Tarjeta titulo="Los 4 campos" explicacion="Cuánto entró en cada campo. El color muestra qué parte fue Yape y qué parte efectivo." Icono={LandPlot} extra={<Leyenda className="hidden pt-1 md:flex" />}>
+      {/* Dos columnas que terminan a la misma altura: la tarjeta de otros ingresos ocupa lo que sobre. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+        <Tarjeta className="flex-1" titulo="Los 4 campos" explicacion="Cuánto entró en cada campo. El color muestra qué parte fue Yape y qué parte efectivo." Icono={LandPlot} extra={<Leyenda className="hidden pt-1 md:flex" />}>
           <PlanoCampos
             campos={resumen.campos.map(({ campo, cierre }) => ({ campo, montos: cierre, enEspera: estaPendiente(pendientes, fecha, campo) }))}
           />
-          {otros.length > 0 && <div className="mt-5"><ListaOtros otros={otros} /></div>}
           {registrados < 4 && (
             <Boton variante="borde" className="mt-5" onClick={() => irA(`registrar/${fecha}`)}>Registrar lo que falta</Boton>
           )}
         </Tarjeta>
-        <Tarjeta titulo="Cómo pagaron" explicacion="De todo lo que entró en el día, qué parte llegó por cada medio." Icono={ChartPie}><Anillo totales={totales} /></Tarjeta>
+          <ComparacionDia ingresos={ingresos} resumen={resumen} fecha={fecha} />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Tarjeta titulo="Cómo pagaron" explicacion="De todo lo que entró en el día, qué parte llegó por cada medio." Icono={ChartPie}><Anillo totales={totales} /></Tarjeta>
+          <Tarjeta
+            className="flex flex-1 flex-col" titulo="Otros ingresos" explicacion="Alquileres, pagos de academias y más." Icono={NotebookPen}
+            extra={otros.length > 0 && <Cifra monto={sumarMontos(otros).total} className="pt-1 font-bold" />}
+          >
+            {otros.length > 0
+              ? <ListaOtros otros={otros.slice(0, OTROS_A_LA_VISTA)} sinTitulo />
+              : <p className="text-sm text-suave">Ese día no se anotó ningún otro ingreso.</p>}
+            <div className="mt-auto flex flex-wrap gap-2 pt-4">
+              {otros.length > OTROS_A_LA_VISTA && <Boton variante="enlace" tamano="pequeno" onClick={() => setDetalle(fecha)}>Ver los {otros.length}</Boton>}
+              <Boton variante="borde" tamano="pequeno" onClick={() => irA(`registrar/${fecha}`)}><Plus aria-hidden />Agregar otro ingreso</Boton>
+            </div>
+          </Tarjeta>
+        </div>
       </div>
 
       <Rotulo>Cómo va el complejo</Rotulo>

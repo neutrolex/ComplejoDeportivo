@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-demo/
+dist-iphone/
 .vite/
 
 # Secretos: la clave de administrador de Firebase NUNCA va en Git

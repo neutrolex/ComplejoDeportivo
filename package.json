@@ -22,6 +22,7 @@
     "demo": "node herramientas/ejecutar.mjs vite build apps/web --mode demo --logLevel warn && node herramientas/simulador.mjs node herramientas/demo.mjs",
     "app": "node herramientas/app.mjs",
     "app:pruebas": "node herramientas/app.mjs --pruebas",
+    "publicar-iphone": "node herramientas/publicar-iphone.mjs",
     "abrir": "npm run armar-web && node apps/servidor-local/src/main.ts"
   },
   "devDependencies": {

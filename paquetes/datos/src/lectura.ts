@@ -44,8 +44,8 @@ export function observarCierres(db: Firestore, desde: Fecha, avisar: Avisar<Cier
 
 export function observarOtros(db: Firestore, desde: Fecha, avisar: Avisar<OtroIngreso>, alFallar: AlFallar) {
   const consulta = query(collection(db, 'otros'), where('fecha', '>=', desde), orderBy('fecha', 'desc'))
-  return observar(consulta, (id, { fecha, observacion, yape, efectivo, version }): OtroIngreso => (
-    { id, fecha, observacion, yape, efectivo, version }
+  return observar(consulta, (id, { fecha, observacion, academiaId = null, descontado = 0, yape, efectivo, version }): OtroIngreso => (
+    { id, fecha, observacion, academiaId, descontado, yape, efectivo, version }
   ), avisar, alFallar)
 }
 

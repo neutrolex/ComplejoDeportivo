@@ -16,15 +16,15 @@ interface Props {
   alElegir?: (campo: Campo) => void
 }
 
-// Los campos vistos desde arriba, como están en el local: el 1 a la derecha.
-// Para ponerlos de izquierda a derecha, cambia "flex-row-reverse" por "flex-row".
+// Los campos vistos desde arriba, del 1 al 4 de izquierda a derecha.
+// Para ponerlos al revés, cambia "flex-row" por "flex-row-reverse justify-end".
 export function PlanoCampos({ campos, seleccionado, alElegir }: Props) {
   return (
-    <ul className="flex flex-row-reverse justify-end gap-2.5 sm:gap-6">
+    <ul className="flex flex-row gap-2.5 sm:gap-6">
       {campos.map((dato) => {
         const contenido = <CampoDibujado {...dato} elegido={dato.campo === seleccionado} />
         return (
-          <li key={dato.campo} className="min-w-0 max-w-44 flex-1">
+          <li key={dato.campo} className="min-w-0 max-w-52 flex-1">
             {alElegir ? (
               <button
                 type="button"

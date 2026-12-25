@@ -166,4 +166,39 @@ describe('otros ingresos', () => {
     await assertFails(guardarOtro('ana', 'x2', 1, inicial, { ...inicial, yape: 5 }))
     await assertFails(guardarOtro('ana', 'x2', 2, inicial, { ...inicial, yape: 5 }, { ...inicial, yape: 6 }))
   })
+
+  // Un pago y la deuda que baja, en un solo lote. "deuda" es lo que queda debiendo.
+  const academia = { nombre: 'Tigres', activa: true }
+  function pagar(uid: string, id: string, version: number, anterior: object | null, nuevo: object, antes: number, deuda: number) {
+    const db = como(uid)
+    const firma = { autorUid: uid, autorNombre: NOMBRES[uid] ?? 'X', actualizadoEn: serverTimestamp() }
+    const lote = writeBatch(db)
+    lote.set(doc(db, 'otros/o1'), { ...nuevo, version, operacionId: id, ...firma })
+    lote.set(doc(db, 'historial', id), { tipo: 'otro', documento: 'o1', version, anterior, nuevo, ...firma })
+    if (antes !== deuda) {
+      const linea = { version: version + 1, ...firma }
+      lote.set(doc(db, 'academias/a1'), { ...academia, deuda, operacionId: `${id}-deuda`, ...linea })
+      lote.set(doc(db, 'historial', `${id}-deuda`), { tipo: 'academia', documento: 'a1', anterior: { ...academia, deuda: antes }, nuevo: { ...academia, deuda }, ...linea })
+    }
+    return lote.commit()
+  }
+  it('el pago de una academia exige que su deuda baje lo mismo, y no se puede desligar', async () => {
+    await assertSucceeds(guardarAcademia('jefe', 'a0', 1, null, { ...academia, deuda: 500 }))
+    const pago = { ...inicial, academiaId: 'a1', descontado: 100 }
+    await assertFails(pagar('ana', 'x1', 1, null, pago, 500, 500))
+    await assertFails(pagar('ana', 'x1', 1, null, pago, 500, 300))
+    await assertFails(pagar('ana', 'x1', 1, null, { ...pago, descontado: 200 }, 500, 300)) // más de lo que pagó
+    await assertFails(pagar('ana', 'x1', 1, null, { ...inicial, descontado: 100 }, 500, 400))
+    await assertFails(pagar('ana', 'x1', 1, null, { ...pago, academiaId: 'no-existe' }, 500, 400))
+    await assertSucceeds(pagar('ana', 'x1', 1, null, pago, 500, 400))
+    await assertFails(guardarOtro('ana', 'x2', 2, pago, inicial)) // como lo haría una app antigua
+    await assertFails(guardarOtro('ana', 'x2', 2, pago, { ...pago, academiaId: 'a2' }))
+    await assertSucceeds(pagar('jefe', 'x2', 2, pago, { ...pago, yape: 0, descontado: 0 }, 400, 500))
+  })
+  it('un ingreso ya anotado se puede marcar después como pago de una academia', async () => {
+    await assertSucceeds(guardarAcademia('jefe', 'a0', 1, null, { ...academia, deuda: 500 }))
+    await assertSucceeds(guardarAcademia('jefe', 'a00', 2, { ...academia, deuda: 500 }, { ...academia, deuda: 600 }))
+    await assertSucceeds(guardarOtro('ana', 'x1', 1, null, inicial))
+    await assertSucceeds(pagar('ana', 'x2', 2, inicial, { ...inicial, academiaId: 'a1', descontado: 100 }, 600, 500))
+  })
 })

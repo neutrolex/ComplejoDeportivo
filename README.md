@@ -5,9 +5,7 @@ cada uno de los 4 campos, y cuánto debe en total cada academia.
 
 - **Web de administrador:** solo en la laptop. Ahí se crean los usuarios.
 - **App Android:** registra y consulta, con o sin internet.
-
-> **En construcción.** La web está lista y se puede probar con datos inventados. Falta
-> conectarla al proyecto real de Firebase y hacer la app Android.
+- **App para iPhone:** la misma app, instalada desde Safari: <https://complejo-deportivo-31494.web.app>
 
 ## Abrir el sistema
 
@@ -36,7 +34,7 @@ anotaron montos distintos para el mismo campo y día, ninguno se pisa: se elige 
 | `apps/servidor-local` | Solo corre en la laptop: usuarios y respaldos |
 | `firebase` | Reglas que deciden quién puede leer y escribir |
 | `apps/web` | La web del administrador, con la pantalla de usuarios |
-| `apps/movil` | La app Android. `apps/movil/android` es la carpeta que se abre en Android Studio |
+| `apps/movil` | La app de Android y iPhone. `apps/movil/android` es la carpeta que se abre en Android Studio |
 | `paquetes/pantallas` | Inicio, Registrar, Cuentas, Academias e Historial: las comparten la web y la app |
 | `paquetes/ui` | Componentes visuales compartidos por la web y la app |
 
@@ -48,6 +46,7 @@ npm run verificar   # revisa tipos, estilo y pruebas a la vez
 npm run crear-admin -- <usuario> "<nombre>"   # crea el primer administrador
 npm run publicar-reglas   # sube firebase/firestore.rules; hazlo cada vez que las cambies
 npm run app               # arma la app: entrega/ComplejoDeportivo-<versión>.apk
+npm run publicar-iphone   # publica la app para iPhone
 npm run app:pruebas       # app aparte que solo habla con el simulador
 npm run restaurar -- "<respaldo.json>"        # recupera un respaldo en una base vacía
 ```
@@ -71,6 +70,15 @@ Están en `%LOCALAPPDATA%\ComplejoDeportivo\`, fuera de OneDrive y de Git:
 
 Funciona en Android 8 o más nuevo.
 
+### En iPhone
+
+Ejecuta `npm run publicar-iphone`. Los iPhone que ya tienen la app reciben el cambio al abrirla con
+internet y muestran un aviso para actualizar. Se publica en Firebase Hosting, gratis; la web de
+administrador nunca se publica.
+
+Para instalarla: abrir el enlace en **Safari**, tocar **Compartir**, **Agregar a inicio** y entrar
+desde el ícono. Necesita iOS 16.4 o más nuevo.
+
 ## Dónde cambiar cada regla
 
 | Quiero cambiar… | Archivo |
@@ -85,5 +93,9 @@ Funciona en Android 8 o más nuevo.
 
 El total de un día es la suma de los 4 campos y los **otros ingresos** (alquileres, pagos de academias
 y lo demás que no viene de un campo), que se anotan con una observación en Registrar.
+
+Si un ingreso es el pago de una academia, se elige cuál y su deuda baja en la misma operación;
+al corregirlo o quitarlo, la deuda se recalcula (`descontarPago` en `paquetes/dominio/src/otros.ts`).
+En Academias, una deuda nueva se suma a lo que ya debía.
 
 El dinero siempre se guarda en céntimos enteros: S/ 12.50 es `1250`.

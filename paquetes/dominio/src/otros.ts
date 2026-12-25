@@ -1,5 +1,5 @@
 import { sumarMontos, type Cierre, type Montos } from './cierre.ts'
-import { esMontoValido } from './dinero.ts'
+import { esMontoValido, type Centimos } from './dinero.ts'
 import { esFechaValida, type Fecha } from './fechas.ts'
 
 export const OBSERVACION_MAXIMA = 120
@@ -8,10 +8,12 @@ export const OBSERVACION_MAXIMA = 120
 // La observación dice qué fue. Puede haber varios en un mismo día.
 export interface ValorOtro extends Montos {
   observacion: string
+  academiaId: string | null // si es el pago de una academia, cuál. null = no lo es
 }
 export interface OtroIngreso extends ValorOtro {
   id: string
   fecha: Fecha
+  descontado: Centimos // cuánto bajó la deuda de esa academia
   version: number
 }
 
@@ -27,8 +29,22 @@ export function estaQuitado(montos: Montos): boolean {
   return sumarMontos([montos]).total === 0
 }
 
+// Cuánto queda debiendo la academia al agregar, corregir o quitar un pago suyo.
+// La deuda nunca baja de cero: si pagó de más, solo se descuenta lo que debía.
+export function descontarPago(
+  deuda: Centimos, anterior: (ValorOtro & { descontado: Centimos }) | null, nuevo: ValorOtro,
+): { deuda: Centimos; descontado: Centimos } {
+  if (!nuevo.academiaId) return { deuda, descontado: 0 }
+  const previo = anterior?.academiaId === nuevo.academiaId ? anterior : null
+  const total = sumarMontos([nuevo]).total
+  if (previo && sumarMontos([previo]).total === total) return { deuda, descontado: previo.descontado }
+  const sinEstePago = deuda + (previo?.descontado ?? 0)
+  const descontado = Math.min(total, sinEstePago)
+  return { deuda: sinEstePago - descontado, descontado }
+}
+
 // Devuelve el motivo del rechazo, o null si el ingreso es correcto.
-export function errorDeOtro(otro: Omit<OtroIngreso, 'id' | 'version'>, jornadaActual: Fecha): string | null {
+export function errorDeOtro(otro: Omit<OtroIngreso, 'id' | 'version' | 'descontado' | 'academiaId'>, jornadaActual: Fecha): string | null {
   if (!esFechaValida(otro.fecha)) return 'La fecha no es válida.'
   if (otro.fecha > jornadaActual) return 'No se puede registrar un ingreso de un día futuro.'
   const observacion = otro.observacion.trim()

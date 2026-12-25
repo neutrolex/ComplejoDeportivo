@@ -165,28 +165,95 @@ it('otros ingresos: se agregan sin internet, se corrigen y se quitan, y un choqu
   const [ana, juan] = [celular('ana'), celular('juan')]
   const otro = async () => (await getDoc(doc(ana.db, 'otros/o1'))).data()
   ana.red.hay = false
-  await ana.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler', yape: 100, efectivo: 0 }, 0)
+  await ana.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler', academiaId: null, yape: 100, efectivo: 0 }, 0)
   await ana.cola.procesar()
   ana.red.hay = true
   await ana.cola.procesar()
   expect(await otro()).toMatchObject({ fecha: FECHA, observacion: 'Alquiler', yape: 100, version: 1 })
 
-  await ana.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler del quincho', yape: 100, efectivo: 0 }, 1)
+  await ana.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler del quincho', academiaId: null, yape: 100, efectivo: 0 }, 1)
   await ana.cola.procesar()
-  await juan.cola.registrarOtro('o1', FECHA, { observacion: 'Torneo', yape: 100, efectivo: 0 }, 1)
+  await juan.cola.registrarOtro('o1', FECHA, { observacion: 'Torneo', academiaId: null, yape: 100, efectivo: 0 }, 1)
   await juan.cola.procesar()
   const [choque] = await juan.cola.listar()
   expect(choque).toMatchObject({ estado: 'choque', actual: { valor: { observacion: 'Alquiler del quincho' } } })
   await juan.cola.descartar(choque?.clave ?? '')
 
-  await juan.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler del quincho', yape: 0, efectivo: 0 }, 2)
+  await juan.cola.registrarOtro('o1', FECHA, { observacion: 'Alquiler del quincho', academiaId: null, yape: 0, efectivo: 0 }, 2)
   await juan.cola.procesar()
   expect(await otro()).toMatchObject({ yape: 0, efectivo: 0, version: 3 })
   expect(await lineas(ana.db)).toBe(3)
 
   // Agregado y quitado antes de tener internet: llega ya quitado, sin error.
-  await ana.cola.registrarOtro('o2', FECHA, { observacion: 'Error', yape: 5, efectivo: 0 }, 0)
-  await ana.cola.registrarOtro('o2', FECHA, { observacion: 'Error', yape: 0, efectivo: 0 }, 0)
+  await ana.cola.registrarOtro('o2', FECHA, { observacion: 'Error', academiaId: null, yape: 5, efectivo: 0 }, 0)
+  await ana.cola.registrarOtro('o2', FECHA, { observacion: 'Error', academiaId: null, yape: 0, efectivo: 0 }, 0)
   await ana.cola.procesar()
   expect(await ana.cola.listar()).toEqual([])
+})
+
+it('el pago de una academia baja su deuda; corregirlo o quitarlo la recalcula', async () => {
+  const [ana, juan] = [celular('ana'), celular('juan')]
+  const id = await crearAcademia(juan.db, { uid: 'juan', nombre: 'Juan' }, 'Tigres', 10000)
+  const deuda = async () => (await getDoc(doc(ana.db, 'academias', id))).data()?.deuda
+  const pago = async (celu: Celular, yape: number, version: number, observacion = 'Pago') => {
+    await celu.cola.registrarOtro('p1', FECHA, { observacion, academiaId: id, yape, efectivo: 0 }, version)
+    await celu.cola.procesar()
+    expect(await celu.cola.listar()).toEqual([])
+  }
+  await pago(ana, 3000, 0)
+  expect(await deuda()).toBe(7000)
+  await pago(juan, 5000, 1)
+  expect(await deuda()).toBe(5000)
+  await pago(ana, 15000, 2) // pagó de más: la deuda queda en cero, no negativa
+  expect(await deuda()).toBe(0)
+  expect((await getDoc(doc(ana.db, 'otros/p1'))).data()).toMatchObject({ yape: 15000, descontado: 10000 })
+  await juan.cola.registrarCargo(id, 2000)
+  await juan.cola.procesar()
+  await pago(ana, 15000, 3, 'Pago de diciembre') // cambiar solo el texto no toca la deuda nueva
+  expect(await deuda()).toBe(2000)
+  await pago(ana, 0, 4)
+  expect(await deuda()).toBe(12000)
+})
+
+it('las deudas nuevas y los pagos de dos personas sin internet se suman, sin choques ni duplicados', async () => {
+  const [ana, juan] = [celular('ana'), celular('juan')]
+  const id = await crearAcademia(juan.db, { uid: 'juan', nombre: 'Juan' }, 'Tigres', 10000)
+  const academia = async () => (await getDoc(doc(ana.db, 'academias', id))).data()
+  let perder = true
+  const inestable = new ColaPendientes(ana.almacen, { uid: 'ana', nombre: 'Ana' }, async (op) => {
+    const resultado = await enviarOperacion(ana.db, op)
+    if (perder) { perder = false; return sinInternet() } // llegó, pero se perdió la respuesta
+    return resultado
+  })
+  await inestable.registrarCargo(id, 500)
+  await inestable.registrarCargo(id, 500)
+  await inestable.registrarOtro('p1', FECHA, { observacion: 'Pago', academiaId: id, yape: 1000, efectivo: 0 }, 0)
+  await juan.cola.registrarCargo(id, 300)
+  await inestable.procesar()
+  await juan.cola.procesar()
+  await inestable.procesar()
+  expect(await inestable.listar()).toEqual([])
+  expect(await academia()).toMatchObject({ deuda: 10300, version: 5 })
+})
+
+it('corregir el total después de un pago propio en espera no choca; si otro la cambió, sí avisa', async () => {
+  const [ana, juan] = [celular('ana'), celular('juan')]
+  const id = await crearAcademia(juan.db, { uid: 'juan', nombre: 'Juan' }, 'Tigres', 10000)
+  const anotar = async () => {
+    await ana.cola.registrarOtro(`p${numero++}`, FECHA, { observacion: 'Pago', academiaId: id, yape: 1000, efectivo: 0 }, 0)
+    await ana.cola.registrarCargo(id, 200)
+  }
+  await ana.cola.registrarDeuda(id, 9999, 1)
+  await anotar()
+  await ana.cola.registrarDeuda(id, 9000, 1)
+  await ana.cola.procesar()
+  expect(await ana.cola.listar()).toEqual([])
+  expect((await getDoc(doc(ana.db, 'academias', id))).data()).toMatchObject({ deuda: 9000, version: 4 })
+
+  await anotar()
+  await ana.cola.registrarDeuda(id, 8000, 4)
+  await juan.cola.registrarCargo(id, 700)
+  await juan.cola.procesar()
+  await ana.cola.procesar()
+  expect(await ana.cola.listar()).toMatchObject([{ estado: 'choque', actual: { valor: { deuda: 8900 } } }])
 })
